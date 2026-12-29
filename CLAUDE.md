@@ -21,7 +21,7 @@ signs and original characters.
 
 ## Plan
 
-Status: setup in progress. Nothing after it has started.
+Status: setup is done. Cleanup has not started. Ask the owner first.
 
 ### 1. Setup
 - Write this plan.
@@ -32,7 +32,12 @@ Status: setup in progress. Nothing after it has started.
 Done when: the project runs, the Blender link is tested, and the errors are listed for the owner.
 
 ### 2. Cleanup
-- Fix the errors found in setup.
+- Fix the errors found in setup:
+  - The "drop" fires at the wrong time. A test song with its drop at 10 seconds fired at 8.1,
+    missed the real one, and saved the wrong time for next play (`_process` in `main.gd`).
+  - Dropping a `.gdshader` file is advertised in the app and README but was never connected.
+    It says "That file didn't open". The `overlay` code and `shaders/vignette.gdshader` are unused.
+- Test what setup did not: microphone input, party mode, saving a postcard.
 - Cut down to one world: remove Darbar Nights and Painted World, and their menu entries.
 - Split the large city script into smaller files, one job each.
 - Remove unused code, and make the README match what the app really does.
@@ -92,6 +97,9 @@ Done when: a stranger can download it, run it and play a song without help.
 
 - Godot 4.8 (.NET build): `~/Downloads/Godot_mono.app/Contents/MacOS/Godot`
 - Blender 5.3: `/Applications/Blender.app/Contents/MacOS/Blender`
+- Godot's editor setting for the Blender path is set, so `.blend` files in the project import directly.
+  Godot prints "Unexpected status during RPC connection" and then imports the slower way. That is
+  harmless: the test model came through correctly.
 - The code is GDScript. There is no C#.
 - `main.tscn` starts `main.gd`, which handles sound, camera, menu and songs, and loads a world.
 - `worlds/neon_shrine.gd` is the night city. The other two worlds are built on top of it.
