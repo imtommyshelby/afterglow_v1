@@ -32,10 +32,14 @@ func build():
 				rail(a - inward * 0.04 - Vector3(0, drop, 0), b - inward * 0.04 - Vector3(0, drop, 0), 0.045, strips, true)
 	# What holds the balcony up
 	box(Vector3(13.0, y - 9.0, -14.0), Vector3(12, 16, 3.5), dark)
+	for x in [3.5, 8.0, 13.0]:
+		lamp(Vector3(x, y + 1.6, -15.2), GLOW, 0.6, 6.0).light_specular = 0.0
 	figure_looking_out(Vector3(4.95, y, -16.55))
 	reflector(y)
-	terrace = Layout.spot(0.285, 0.90, 46.0)
-	box(terrace - Vector3(0, 40, 0), Vector3(15, 80, 7), dark)
+	terrace = Layout.spot(Layout.TERRACE[0], Layout.TERRACE[1], Layout.TERRACE[2])
+	box(terrace - Vector3(0, 0.3, 0), Vector3(15.4, 0.6, 7.4), mat(Color(0.16, 0.18, 0.2), 0.0, 0.2, 0.35))
+	for x in [-4.5, 4.5]:
+		lamp(terrace + Vector3(x, 4.0, 4.5), Color(1.0, 0.75, 0.5), 14.0, 14.0)
 	for side in [-1, 1]:
 		box(terrace + Vector3(side * 7.4, 0.1, 0), Vector3(0.06, 0.06, 7), mat(TEAL, 0.7))
 	box(terrace + Vector3(0, 0.1, 3.45), Vector3(15, 0.06, 0.06), mat(TEAL, 0.7))
@@ -103,14 +107,14 @@ func reflector(y):
 	mirror.layers = 0
 	mirror.camera_path = ^"."
 	mirror.camera_override = get_viewport().get_camera_3d()
-	mirror.far = 900.0
+	mirror.far = 420.0
 	# A plain, cheap picture: the main camera adds glow and color afterwards
 	var plain = Environment.new()
 	plain.background_mode = Environment.BG_COLOR
-	plain.background_color = Color(0.022, 0.07, 0.10)
+	plain.background_color = Color(0.10, 0.20, 0.26)
 	plain.fog_enabled = true
-	plain.fog_light_color = Color(0.024, 0.08, 0.115)
-	plain.fog_density = 0.003
+	plain.fog_light_color = Color(0.13, 0.27, 0.34)
+	plain.fog_density = 0.0036
 	mirror.custom_environment = plain
 	mirror.set_surface_override_material(0, floor_look)
 	add_child(mirror)

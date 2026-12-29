@@ -17,7 +17,7 @@ func build():
 	scale = Vector3.ONE * 2.0
 	skin = shade("dragon_skin")
 	var horn = mat(Color(0.12, 0.05, 0.3), 0.0, 0.9, 0.2)
-	var fin = mat(VIOLET, 0.8, 0.6, 0.3)
+	var fin = mat(Color(0.10, 0.06, 0.22), 0.1, 0.6, 0.3)
 	var red = mat(Color(1.0, 0.08, 0.03), 8.0)
 	for i in 70:
 		var r = 2.4 * (1.0 - i / 80.0)

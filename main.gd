@@ -33,25 +33,7 @@ var fire = 0.0
 var cool = 0.0
 
 func _ready():
-	env = Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.022, 0.07, 0.10)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.2, 0.32, 0.4)
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.glow_enabled = true
-	env.glow_bloom = 0.2
-	env.glow_intensity = 1.1
-	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.0
-	env.ssao_enabled = true
-	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.004
-	env.fog_light_color = Color(0.024, 0.08, 0.115)
-	env.fog_enabled = true
-	env.fog_density = 0.003
-	env.fog_height = 105.0
-	env.fog_height_density = 0.008
+	env = preload("res://city/mood.gd").night()
 	var we = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)

@@ -10,7 +10,7 @@ func build():
 	var spots = []
 	var list = ["ラーメン", "酒場", "電脳", "寿司", "夢幻", "薬局", "雷神", "ホテル", "銭湯", "花火", "NOODLE", "SYNTH", "KOI", "NEKO24"]
 	var near = buildings.faces.filter(func(f): return f[3] > -420.0)
-	for i in 620:
+	for i in 420:
 		var f = near.pick_random()
 		var yaw = f[1]
 		var n = Vector3(sin(yaw), 0, cos(yaw))
@@ -27,6 +27,8 @@ func build():
 		var color = colors.pick_random()
 		var named = i % 8 == 0
 		color.a = 0.0 if named else 1.0
+		if i % 9 == 0 and far < 260.0:
+			glow(self, at + n * (6.0 + 3.0 * big), color, 11.0 * big, 16.0 + 10.0 * big)
 		spots.append([Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(size.x, size.y, 1)), at), color])
 		if named:
 			var word = list.pick_random()

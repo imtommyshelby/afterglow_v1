@@ -9,6 +9,9 @@ Outside assets must be CC0 or CC BY.
 | --- | --- | --- |
 | `art/sora.svg` | Sora, original character | Drawn as code by Claude for the project owner |
 | `art/mei.svg` | Mei, original character | Drawn as code by Claude for the project owner |
+| `art/facades/*_color, *_normal, *_orm` | Building walls | Modelled and rendered in Blender by our script `tools/blender/facades.py` |
+| `art/facades/lights_*.png` | Rooms behind the windows | Painted by our script `tools/lights.py` |
+| `city/models/parts.glb` | Roofs, pipes, air conditioners, bridges, cars, round tower | Modelled in Blender by our script `tools/blender/parts.py` |
 
 ## Outside assets
 

@@ -21,8 +21,8 @@ signs and original characters.
 
 ## Plan
 
-Status: setup and cleanup are done. Look is in progress: step 1 of 6 (camera and layout) is built and
-waiting for the owner's OK.
+Status: setup and cleanup are done. Look is in progress: steps 1 to 3 of 6 (camera and layout, buildings,
+lighting and fog) are built. Steps 2 and 3 are waiting for the owner's OK. Next is step 4, signs.
 
 ### 1. Setup
 - Write this plan.
@@ -127,6 +127,15 @@ Done when: a stranger can download it, run it and play a song without help.
   and how far away it is. Scale is 1 unit = 1 metre.
 - Speed: the screen caps at 60, so a frame rate of 60 hides the real cost. To measure it, raise
   `scaling_3d_scale` until it drops below 60. Balanced draws 1440 lines with 1080 lines of 3D.
+- Building pieces are made by scripts, so they can be changed and made again:
+  `tools/blender/facades.py` (wall textures), `tools/blender/parts.py` (roofs, pipes, bridges, cars),
+  `tools/lights.py` (lit rooms). `tools/` is hidden from Godot.
+- `city/mood.gd` holds fog, bloom and color. `city/light_map.gd` adds up every `glow()` lamp once at startup
+  into a 3D map that the walls and the mist read. Real lamps cost far too much: 15 ms a frame.
+  Because of that, `glow()` lamps cannot move or change with the music. Use `lamp()` for the few that must.
+- Godot ignores a fog volume's glow when its density is zero, and rounds faint glow down in coarse steps.
+  `shaders/mist.gdshader` works around both.
+- Measured in Balanced at 5K: 14.5 ms a frame with a dragon fire moment. The limit is 16.7.
 - `city/city.gd` builds the city and passes the music to each part: `buildings`, `billboards`,
   `traffic`, `signs`, `balcony` (floor, figure, residents), `dragon`, `weather`, `ground`.
 - `city/part.gd` holds the tools they all share (colors, materials, shapes, lights, text).

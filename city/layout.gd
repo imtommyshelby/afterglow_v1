@@ -9,6 +9,8 @@ const HALF_TALL = 0.4663
 const HALF_WIDE = 0.829
 const HORIZON = 0.556
 const DECK_Y = 150.0
+# Where the residents stand: across, down, distance
+const TERRACE = [0.285, 0.90, 46.0]
 
 # u, v of the roof, distance, width, depth, turn in degrees, window brightness
 const HEROES = [

@@ -7,6 +7,55 @@ const AMBER = Color(1.0, 0.65, 0.25)
 const VIOLET = Color(0.55, 0.2, 1.0)
 
 static var kana
+static var models = {}
+static var metal
+static var noise_map
+static var lamps = []
+
+# Seamless noise used for dirt, wet patches and the color of each district
+func noise():
+	if not noise_map:
+		var n = FastNoiseLite.new()
+		n.seed = 5
+		n.frequency = 0.012
+		n.fractal_octaves = 5
+		noise_map = ImageTexture.create_from_image(with_mipmaps(n.get_seamless_image(256, 256)))
+	return noise_map
+
+func with_mipmaps(image):
+	image.generate_mipmaps()
+	return image
+
+# A piece modelled in Blender (tools/blender/parts.py)
+func model(piece):
+	if models.is_empty():
+		var scene = load("res://city/models/parts.glb").instantiate()
+		for m in scene.find_children("*", "MeshInstance3D", true, false):
+			models[String(m.name)] = m.mesh
+		scene.free()
+	return models[piece]
+
+func part_look():
+	if not metal:
+		metal = shade("part", {"noise_map": noise()})
+	return metal
+
+# Many copies of one mesh, drawn together
+func copies(mesh, material, transforms, custom = []):
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = not custom.is_empty()
+	mm.mesh = mesh
+	mm.instance_count = transforms.size()
+	for i in transforms.size():
+		mm.set_instance_transform(i, transforms[i])
+		if custom:
+			mm.set_instance_custom_data(i, custom[i])
+	var node = MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = material
+	add_child(node)
+	return node
 
 func mat(color, emit = 0.0, metal = 0.0, rough = 0.8):
 	var m = StandardMaterial3D.new()
@@ -70,16 +119,23 @@ func lamp(at, color, energy, reach, parent = null):
 	(parent if parent else self).add_child(l)
 	return l
 
+# A fixed neon light. light_map.gd adds it to the buildings and the mist once at startup,
+# so it costs nothing while the city is running.
+func glow(parent, at, color, energy, reach):
+	lamps.append([at if parent == self else parent.global_transform * at, color, energy, reach])
+
 func words(text, at, color, size, parent = null):
 	var l = Label3D.new()
 	if not kana:
 		kana = SystemFont.new()
+		kana.font_weight = 700
 		kana.font_names = PackedStringArray(["Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic"])
 	l.font = kana
 	l.text = text
 	l.font_size = 96
 	l.pixel_size = size / 96.0
-	l.modulate = color.lightened(0.35)
+	l.modulate = color.lightened(0.25)
+	l.outline_size = 0
 	l.position = at
 	(parent if parent else self).add_child(l)
 	return l
