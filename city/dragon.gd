@@ -10,7 +10,11 @@ var segments = []
 var legs = []
 var whiskers = []
 
+const Layout = preload("res://city/layout.gd")
+
 func build():
+	position = Layout.EYE
+	scale = Vector3.ONE * 2.0
 	skin = shade("dragon_skin")
 	var horn = mat(Color(0.12, 0.05, 0.3), 0.0, 0.9, 0.2)
 	var fin = mat(VIOLET, 0.8, 0.6, 0.3)
@@ -70,14 +74,14 @@ func build():
 	breath_light = lamp(Vector3(0, 0, -8), Color(1.0, 0.45, 0.1), 0.0, 25.0, head)
 
 func path(t):
-	return Vector3(8.0 + sin(t * 0.35) * 7.0, 13.0 + sin(t * 0.8) * 2.0, -14.0 + cos(t * 0.35) * 6.0)
+	return Vector3(10.0 + sin(t * 0.22) * 24.0, 14.0 + sin(t * 0.5) * 2.5, -64.0 + cos(t * 0.22) * 14.0)
 
 func react(t, kick, burning):
 	swoop = move_toward(swoop, 1.0 if burning else 0.0, 0.01)
-	head.position = path(t).lerp(Vector3(2.0, 8.0, -6.0), smoothstep(0.0, 1.0, swoop))
-	var aim = Vector3(sin(t * 1.2) * 5.0, 2.0, 6.0) if burning else path(t + 0.5).lerp(Vector3(0, 6, 12), 0.35)
+	head.position = path(t).lerp(Vector3(1.0, 1.5, -14.0), smoothstep(0.0, 1.0, swoop))
+	var aim = Vector3(sin(t * 1.2) * 3.0 - 7.0, -3.0, -4.0) if burning else path(t + 0.5).lerp(Vector3.ZERO, 0.03)
 	if not head.position.is_equal_approx(aim):
-		head.look_at(aim)
+		head.look_at(to_global(aim))
 	var front = head.position
 	for i in segments.size():
 		var seg = segments[i]
@@ -86,7 +90,7 @@ func react(t, kick, burning):
 		seg.position = front + (seg.position - front).normalized() * gap + wave
 		var dir = front - seg.position
 		if dir.length() > 0.01 and abs(dir.normalized().y) < 0.98:
-			seg.look_at(front)
+			seg.look_at(to_global(front))
 		front = seg.position
 	for w in whiskers:
 		var k = w[2]

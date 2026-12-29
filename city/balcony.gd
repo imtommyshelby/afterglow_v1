@@ -1,54 +1,137 @@
-# The rooftop shrine and balcony, the crowd, the drummer, and one visitor per remembered song.
+# The balcony in front of us: wet floor, railing, light strips, the lone figure,
+# and the lower terrace where remembered songs wait until the characters phase.
 extends "res://city/part.gd"
 
-const DECK = Vector3(0, -6, -12)
-var buildings
-var drum
+const Layout = preload("res://city/layout.gd")
+const CORNERS = [Vector2(4.1, -17.7), Vector2(17.5, -14.6), Vector2(15.2, -11.6), Vector2(1.2, -14.4)]
+const GLOW = Color(0.8, 1.0, 0.95)
+var mirror
+var floor_look
+var strips
 var town
-var crowd = []
+var terrace
 
 func build():
-	var wet = mat(Color(0.02, 0.025, 0.05), 0.0, 0.8, 0.15)
-	box(Vector3(0, -6.5, -24), Vector3(16, 1, 26), wet)
-	box(Vector3(0, -40, -24), Vector3(12, 66, 20), buildings.walls[1])
-	for side in [-8.0, 8.0]:
-		box(Vector3(side, -5.9, -24), Vector3(0.15, 0.15, 26), neon(TEAL))
-	var red = mat(Color(1.0, 0.1, 0.2), 1.5)
-	for x in [-4.0, 4.0]:
-		cyl(Vector3(x, -3.0, -34), 0.3, 0.4, 6.0, red)
-	box(Vector3(0, 0.1, -34), Vector3(12, 0.5, 0.7), red)
-	box(Vector3(0, -1.0, -34), Vector3(9.5, 0.3, 0.5), red)
-	box(Vector3(0, -5.8, -30), Vector3(8, 0.4, 3), mat(Color(0.05, 0.03, 0.09), 0.0, 0.6, 0.25))
-	for x in [-2.5, 0.0, 2.5]:
-		crowd.append(person(Vector3(x, -5.6, -30), null))
-	drum = cyl(Vector3(-2.5, -4.7, -29.3), 0.7, 0.7, 0.6, mat(AMBER, 0.8))
-	drum.rotation.x = PI / 2.0
-	for i in 16:
-		var x = randf_range(1.5, 6.5) * (-1 if i % 2 else 1)
-		crowd.insert(0, person(Vector3(x, -6, randf_range(-27.0, -14.0)), [PINK, TEAL, VIOLET][i % 3]))
-	box(Vector3(8, 1.0, 3), Vector3(9, 0.4, 7), wet)
-	box(Vector3(8, 2.5, -0.5), Vector3(9, 0.08, 0.08), neon(TEAL))
-	box(Vector3(3.5, 2.5, 3), Vector3(0.08, 0.08, 7), neon(TEAL))
-	for i in 8:
-		box(Vector3(3.5 + i * 1.28, 1.85, -0.5), Vector3(0.06, 1.3, 0.06), neon(TEAL))
-	figure("sora", Vector3(5.2, 3.0, 0.4), 3.6)
-	figure("mei", Vector3(7.6, 3.0, 1.2), 3.6)
-	lamp(Vector3(0, -1, -28), PINK, 5.0, 16.0)
-	lamp(Vector3(6, 4, 2), TEAL, 2.0, 9.0)
+	var y = Layout.DECK_Y
+	var dark = mat(Color(0.02, 0.022, 0.03), 0.0, 0.6, 0.4)
+	floor_look = shade("wet_floor")
+	slab(y, 0.0, floor_look)
+	slab(y - 0.02, 1.1, dark)
+	strips = mat(GLOW, 3.0)
+	for i in 4:
+		var a = at(i, y)
+		var b = at((i + 1) % 4, y)
+		if i != 1:
+			railing(a, b, dark)
+		var inward = (at((i + 2) % 4, y) - b).normalized()
+		if i == 0 or i == 3:
+			rail(a + inward * 0.12 + Vector3(0, 0.08, 0), b + inward * 0.12 + Vector3(0, 0.08, 0), 0.035, strips, true)
+			rail(a + inward * 0.12 + Vector3(0, 0.3, 0), b + inward * 0.12 + Vector3(0, 0.3, 0), 0.025, strips, true)
+		if i == 2 or i == 3:
+			for drop in [0.35, 0.75]:
+				rail(a - inward * 0.04 - Vector3(0, drop, 0), b - inward * 0.04 - Vector3(0, drop, 0), 0.045, strips, true)
+	# What holds the balcony up
+	box(Vector3(13.0, y - 9.0, -14.0), Vector3(12, 16, 3.5), dark)
+	figure_looking_out(Vector3(4.95, y, -16.55))
+	reflector(y)
+	terrace = Layout.spot(0.285, 0.90, 46.0)
+	box(terrace - Vector3(0, 40, 0), Vector3(15, 80, 7), dark)
+	for side in [-1, 1]:
+		box(terrace + Vector3(side * 7.4, 0.1, 0), Vector3(0.06, 0.06, 7), mat(TEAL, 0.7))
+	box(terrace + Vector3(0, 0.1, 3.45), Vector3(15, 0.06, 0.06), mat(TEAL, 0.7))
 
-func person(at, color):
+func at(i, y):
+	return Vector3(CORNERS[i].x, y, CORNERS[i].y)
+
+func slab(y, thick, material):
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(Vector3.UP)
+		st.add_vertex(at(i, y))
+	if thick > 0.0:
+		for i in 4:
+			var a = at(i, y)
+			var b = at((i + 1) % 4, y)
+			var down = Vector3(0, -thick, 0)
+			st.set_normal((b - a).cross(Vector3.UP).normalized() * -1.0)
+			for p in [a, a + down, b, b, a + down, b + down]:
+				st.add_vertex(p)
+	var m = add_mesh(st.commit(), Vector3.ZERO, material)
+	if thick > 0.0:
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
+func rail(a, b, thick, material, gaps = false):
+	var long = a.distance_to(b)
+	var count = max(1, int(long / 1.8)) if gaps else 1
+	for i in count:
+		var from = a.lerp(b, float(i) / count)
+		var to = a.lerp(b, (i + (0.9 if gaps else 1.0)) / count)
+		var m = box((from + to) / 2.0, Vector3(thick, thick, from.distance_to(to)), material)
+		m.look_at_from_position(m.position, to)
+
+func railing(a, b, dark):
+	for h in [0.45, 0.8, 1.12]:
+		rail(a + Vector3(0, h, 0), b + Vector3(0, h, 0), 0.05, dark)
+	var posts = int(a.distance_to(b) / 1.8)
+	for i in posts + 1:
+		var p = a.lerp(b, float(i) / posts)
+		box(p + Vector3(0, 0.56, 0), Vector3(0.06, 1.12, 0.06), dark)
+
+# A stand-in shape. The real character arrives in the characters step.
+func figure_looking_out(p):
+	var coat = mat(Color(0.012, 0.012, 0.02), 0.0, 0.0, 0.7)
+	var red = mat(Color(0.35, 0.02, 0.03), 0.15, 0.0, 0.6)
+	for side in [-1, 1]:
+		cyl(p + Vector3(side * 0.1, 0.42, 0), 0.085, 0.065, 0.84, coat)
+	cyl(p + Vector3(0, 0.98, 0), 0.17, 0.25, 0.75, coat)
+	cyl(p + Vector3(0.13, 0.9, 0.05), 0.1, 0.17, 0.7, red)
+	ball(p + Vector3(0, 1.35, 0), 0.2, coat).scale = Vector3(1.15, 0.75, 0.75)
+	for side in [-1, 1]:
+		cyl(p + Vector3(side * 0.24, 1.08, 0), 0.065, 0.055, 0.6, coat).rotation.z = side * 0.12
+	ball(p + Vector3(0, 1.6, 0), 0.135, coat)
+	cyl(p + Vector3(0, 1.5, 0.03), 0.09, 0.17, 0.2, coat)
+
+func reflector(y):
+	mirror = PlanarReflector.new()
+	var quad = QuadMesh.new()
+	quad.size = Vector2(18, 8)
+	mirror.mesh = quad
+	mirror.position = Vector3(9.3, y, -14.6)
+	mirror.rotation.x = -PI / 2.0
+	mirror.layers = 0
+	mirror.camera_path = ^"."
+	mirror.camera_override = get_viewport().get_camera_3d()
+	mirror.far = 900.0
+	# A plain, cheap picture: the main camera adds glow and color afterwards
+	var plain = Environment.new()
+	plain.background_mode = Environment.BG_COLOR
+	plain.background_color = Color(0.022, 0.07, 0.10)
+	plain.fog_enabled = true
+	plain.fog_light_color = Color(0.024, 0.08, 0.115)
+	plain.fog_density = 0.003
+	mirror.custom_environment = plain
+	mirror.set_surface_override_material(0, floor_look)
+	add_child(mirror)
+
+# share = size of the mirror picture compared with the window. 0 turns it off.
+func reflections(share):
+	if share > 0.0:
+		mirror.resolution_scale = share
+		mirror.public_enable_mirror()
+	else:
+		mirror.public_disable_mirror()
+	floor_look.set_shader_parameter("mirror", 1.0 if share > 0.0 else 0.0)
+
+func person(p, color):
 	var body = Node3D.new()
-	body.position = at
 	add_child(body)
-	var dark = mat(Color(0.025, 0.03, 0.06), 0.0, 0.3, 0.35)
-	var torso = CapsuleMesh.new()
-	torso.radius = 0.28
-	torso.height = 1.4
-	add_mesh(torso, Vector3(0, 0.7, 0), dark, body)
-	ball(Vector3(0, 1.6, 0), 0.22, dark, body)
-	if color != null:
-		cyl(Vector3(0, 2.15, 0), 0.02, 0.6, 0.35, mat(color.darkened(0.4), 0.25, 0.5, 0.25), body)
-		cyl(Vector3(0, 1.8, 0), 0.02, 0.02, 0.7, mat(color, 0.4), body)
+	body.position = p
+	var dark = mat(Color(0.05, 0.05, 0.09), 0.0, 0.3, 0.4)
+	cyl(Vector3(0, 0.75, 0), 0.2, 0.26, 1.5, dark, body)
+	ball(Vector3(0, 1.62, 0), 0.15, dark, body)
+	cyl(Vector3(0, 1.25, 0), 0.215, 0.23, 0.08, mat(color, 1.5), body)
 	return body
 
 func residents(songs):
@@ -61,15 +144,12 @@ func residents(songs):
 		var plays = 0
 		for n in s.plays.values():
 			plays += n
-		var one = person(DECK + Vector3((-1 if i % 2 else 1) * (2.0 + i % 4), 0, -i * 0.7), AMBER)
+		var place = terrace + Vector3((i % 6) * 2.3 - 5.8, 0, 2.6 - floor(i / 6.0) * 1.7)
+		var one = person(place, AMBER)
 		one.reparent(town)
-		one.scale = Vector3.ONE * (1.0 + min(plays, 10) * 0.08)
-		words(s.title.left(24), Vector3(0, 2.7, 0), Color.WHITE, 0.4, one).billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		one.scale = Vector3.ONE * (1.0 + min(plays, 10) * 0.04)
+		words(s.title.left(24), Vector3(0, 2.1, 0), Color.WHITE, 0.4, one).billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		i += 1
 
-func react(t, bass, kick):
-	for i in crowd.size() - 3:
-		crowd[i].position.y = DECK.y + abs(sin(t * 5.0 + i)) * bass * 0.18
-	for i in 3:
-		crowd[crowd.size() - 3 + i].position.y = DECK.y + 0.4 + kick * 0.15
-	drum.scale = Vector3.ONE * (1.0 + kick * 0.25)
+func react(bass, kick):
+	strips.emission_energy_multiplier = 2.6 + bass * 0.9 + kick * 0.5

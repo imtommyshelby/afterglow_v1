@@ -7,6 +7,7 @@ var cam
 var env
 var player
 var mic
+var ui = CanvasLayer.new()
 var hint
 var box
 var panel
@@ -18,7 +19,10 @@ var gains = [1.0, 1.0, 1.0]
 var peaks = [0.5, 0.5, 0.5]
 var auto = true
 var source = 0
-var look = Vector3(0, 4, -20)
+const Layout = preload("res://city/layout.gd")
+var look = Layout.target()
+var quality = 0
+var resized = Vector2i.ZERO
 var t = 0.0
 var fast = 0.0
 var slow = 0.0
@@ -31,28 +35,30 @@ var cool = 0.0
 func _ready():
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.012, 0.035, 0.075)
+	env.background_color = Color(0.022, 0.07, 0.10)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.2, 0.22, 0.4)
+	env.ambient_light_color = Color(0.2, 0.32, 0.4)
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.glow_enabled = true
 	env.glow_bloom = 0.2
 	env.glow_intensity = 1.1
 	env.adjustment_enabled = true
-	env.adjustment_contrast = 1.12
-	env.ssr_enabled = true
+	env.adjustment_contrast = 1.0
 	env.ssao_enabled = true
 	env.volumetric_fog_enabled = true
-	env.volumetric_fog_density = 0.01
-	env.fog_light_color = Color(0.04, 0.13, 0.22)
+	env.volumetric_fog_density = 0.004
+	env.fog_light_color = Color(0.024, 0.08, 0.115)
 	env.fog_enabled = true
-	env.fog_density = 0.007
+	env.fog_density = 0.003
+	env.fog_height = 105.0
+	env.fog_height_density = 0.008
 	var we = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	cam = Camera3D.new()
-	cam.position = Vector3(0, 3, 14)
-	cam.fov = 62
+	cam.position = Layout.EYE
+	cam.fov = Layout.FOV
+	cam.far = 6000.0
 	add_child(cam)
 	player = AudioStreamPlayer.new()
 	player.finished.connect(next_song)
@@ -72,10 +78,10 @@ func _ready():
 	city.residents(memory.songs)
 	build_ui()
 	set_quality(0)
+	resized = get_window().size
 	get_window().files_dropped.connect(_on_drop)
 
 func build_ui():
-	var ui = CanvasLayer.new()
 	add_child(ui)
 	panel = PanelContainer.new()
 	panel.position = Vector2(16, 16)
@@ -137,11 +143,22 @@ func set_source(i):
 		mic.stop()
 
 func set_quality(i):
-	var q = [[0.8, 60], [0.6, 30], [1.0, 0]][i]
-	get_viewport().scaling_3d_scale = q[0]
-	Engine.max_fps = q[1]
-	env.ssr_enabled = i != 1
-	env.ssao_enabled = i != 1
+	quality = i
+	# Picture height, 3D detail height, frame limit, floor mirror height.
+	# A 5K screen has far too many pixels to fill 60 times a second, so we draw smaller and scale up.
+	var q = [[1440.0, 1080.0, 60, 432.0], [1080.0, 720.0, 30, 0.0], [2160.0, 1440.0, 0, 720.0]][i]
+	var window = get_window()
+	var real = max(1.0, window.size.y)
+	var tall = min(real, q[0])
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	window.content_scale_size = Vector2i(roundi(tall * 16.0 / 9.0), int(tall))
+	ui.scale = Vector2.ONE * max(1.0, tall / 900.0)
+	window.scaling_3d_scale = clampf(q[1] / tall, 0.25, 1.0)
+	window.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_SPATIAL if OS.get_name() == "macOS" else Viewport.SCALING_3D_MODE_FSR
+	city.reflections(min(q[3], tall * 0.5) / real if q[3] > 0.0 else 0.0)
+	Engine.max_fps = q[2]
+	env.ssao_enabled = i == 2
 	env.volumetric_fog_enabled = i != 1
 
 func _on_drop(files):
@@ -225,6 +242,9 @@ func level(a, low, high):
 	return clampf((linear_to_db(m) + 60.0) / 55.0, 0.0, 1.0)
 
 func _process(delta):
+	if get_window().size != resized:
+		resized = get_window().size
+		set_quality(quality)
 	t += delta
 	var a = analysers[source]
 	var v = [level(a, 20, 160), level(a, 300, 2000), level(a, 4000, 10000)]
@@ -267,10 +287,10 @@ func _process(delta):
 	elif guest == "spark":
 		city.burst()
 	env.tonemap_exposure = lerpf(env.tonemap_exposure, 0.4 if hush else 1.0, 1.0 - exp(-delta * 2.0))
-	var want = city.EYE + Vector3(sin(t * 0.13) * 3.5, sin(t * 0.21), sin(t * 0.09) * 3.0)
-	var aim = city.TARGET
+	var want = Layout.EYE + Vector3(sin(t * 0.13) * 0.5, sin(t * 0.21) * 0.2, sin(t * 0.09) * 0.5)
+	var aim = Layout.target()
 	if fire > 0.0:
-		want = city.EYE + Vector3(-4.5, -2.5, -4.0)
+		want = Layout.EYE + Vector3(-1.5, -0.4, -1.0)
 		aim = city.focus()
 	cam.position = cam.position.lerp(want, 1.0 - exp(-delta))
 	look = look.lerp(aim, 1.0 - exp(-delta * 2.0))

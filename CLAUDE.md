@@ -21,7 +21,8 @@ signs and original characters.
 
 ## Plan
 
-Status: setup and cleanup are done. Look has not started. Ask the owner first.
+Status: setup and cleanup are done. Look is in progress: step 1 of 6 (camera and layout) is built and
+waiting for the owner's OK.
 
 ### 1. Setup
 - Write this plan.
@@ -47,6 +48,24 @@ Done when: the project runs, the Blender link is tested, and the errors are list
 Done when: the app runs with no errors and contains only the night city.
 
 ### 3. Look
+Work in this order, and stop to show the owner after each: **1 camera and layout, 2 buildings,
+3 lighting and fog, 4 signs, 5 dragon, 6 characters.** For each: run it, take a screenshot, compare
+with `references/`, fix the differences, show the owner, wait.
+
+- `references/` holds private pictures. It is not in git and must never be published. Match their
+  composition, depth, light, palette and detail, but never copy their brands, logos or characters
+  (they show real franchises).
+- Scene: rainy cyberpunk Tokyo from a high balcony with railing and light strips, one figure looking out.
+  Layered towers, one round stacked tower, walkways, pipes, AC units, cables, varied window interiors,
+  neon signs, giant anime billboards, flying cars, steam, puddles.
+- Dragon: mechanical, indigo scales, glowing circuits, red eyes, horns, whiskers, claws. Fire on drops.
+- Tech: modular building pieces from Blender, MultiMesh with LOD, PBR textures, planar reflections on wet
+  floors only, bloom, volumetric fog, color grading, Terrain3D for ground and hills.
+- Characters: adult anime characters made with VRoid Studio and godot-vrm. Each new remembered song brings
+  one resident, who arrives by train, lift or hologram with a name tag. No two look alike. Often-played songs
+  upgrade their resident; neglected ones fade and leave, and their building slowly becomes a ruin.
+- Limits: 60 fps on the owner's iMac (M3, 8 GB memory, 5K screen) in Balanced, an Eco mode, at most 3 flashes
+  a second, and the music features keep working.
 - Pick the mood, colors and one main camera view with the owner before building.
 - Replace the simple boxes with realistic buildings, streets, shops, wires and clutter.
 - Real materials: wet asphalt, concrete, glass, metal, neon, puddle reflections, rain and fog.
@@ -102,8 +121,14 @@ Done when: a stranger can download it, run it and play a song without help.
   harmless: the test model came through correctly.
 - The code is GDScript. There is no C#.
 - `main.tscn` starts `main.gd`, which handles sound, camera, menu and songs.
+- Plugins in `addons/`: Terrain3D 1.1.0 and Smart Planar Reflector 1.1, both tested on Godot 4.8 on macOS.
+  Terrain3D's phone and web files were left out.
+- `city/layout.gd` is the composition: each main building is placed by where it appears in the picture
+  and how far away it is. Scale is 1 unit = 1 metre.
+- Speed: the screen caps at 60, so a frame rate of 60 hides the real cost. To measure it, raise
+  `scaling_3d_scale` until it drops below 60. Balanced draws 1440 lines with 1080 lines of 3D.
 - `city/city.gd` builds the city and passes the music to each part: `buildings`, `billboards`,
-  `traffic`, `signs`, `rooftop` (crowd and shrine), `dragon`, `weather`.
+  `traffic`, `signs`, `balcony` (floor, figure, residents), `dragon`, `weather`, `ground`.
 - `city/part.gd` holds the tools they all share (colors, materials, shapes, lights, text).
 - Not tested yet: a real microphone, and party mode from a real phone.
 - `memory.gd` remembers songs. `party.gd` is party mode.

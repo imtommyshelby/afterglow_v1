@@ -12,8 +12,15 @@ Outside assets must be CC0 or CC BY.
 
 ## Outside assets
 
-None yet. For each one, add: name, author, link, license, and what we changed.
+No outside art yet. For each one, add: name, author, link, license, and what we changed.
 
 ## Not included
 
 Japanese signs use a font already installed on your computer. No font is bundled yet.
+
+## Plugins (code, not art)
+
+| Plugin | Authors | License | Changes |
+| --- | --- | --- | --- |
+| [Terrain3D 1.1.0](https://github.com/TokisanGames/Terrain3D) | Cory Petkovsek, Roope Palmroos and contributors | MIT | Phone and web files left out |
+| [Smart Planar Reflector 1.1](https://github.com/KipJM/smart_planar_reflector) | Kip | MIT | Demo folder left out |
