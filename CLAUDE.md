@@ -1,0 +1,98 @@
+# Afterglow
+
+An open source music visualizer made in Godot. You drop in a song and a world reacts to it.
+
+**Version 1 is one world only:** a realistic cyberpunk Japanese city at night, with original
+signs and original characters.
+
+## Rules
+
+- The owner is a complete beginner. Explain in plain words, and give exact clicks or commands.
+- Work on one phase at a time. **Stop and ask before starting the next phase.**
+- Assets (models, textures, sounds, fonts, pictures) must be **CC0 or CC BY only**, or made by us.
+  Not allowed: CC BY-SA, CC BY-NC, CC BY-ND, "free for personal use", ripped game assets,
+  or anything with an unclear license.
+- Record every outside asset in `CREDITS.md` in the same commit that adds it: name, author, link,
+  license, and what we changed.
+- Signs, brands and characters are original. No real companies, logos, or existing anime or game
+  characters. Japanese text must be real, correct Japanese.
+- Keep flashing to about 3 pulses a second or fewer (photosensitive safety).
+- Never commit songs, passwords or personal files.
+
+## Plan
+
+Status: setup in progress. Nothing after it has started.
+
+### 1. Setup
+- Write this plan.
+- Connect Godot and Blender, so models made in Blender open in Godot.
+- Set up git, so every change can be undone.
+- Run the project and report errors, without fixing them yet.
+
+Done when: the project runs, the Blender link is tested, and the errors are listed for the owner.
+
+### 2. Cleanup
+- Fix the errors found in setup.
+- Cut down to one world: remove Darbar Nights and Painted World, and their menu entries.
+- Split the large city script into smaller files, one job each.
+- Remove unused code, and make the README match what the app really does.
+- Find out where the existing art came from. Replace anything we can't license.
+- Add `CREDITS.md`.
+
+Done when: the app runs with no errors and contains only the night city.
+
+### 3. Look
+- Pick the mood, colors and one main camera view with the owner before building.
+- Replace the simple boxes with realistic buildings, streets, shops, wires and clutter.
+- Real materials: wet asphalt, concrete, glass, metal, neon, puddle reflections, rain and fog.
+- Design original signs, using a bundled font so they look the same on every computer.
+- Set a speed target, and check it on the owner's Mac (Apple M3).
+
+Done when: a still picture looks good without any music, and it runs smoothly.
+
+### 4. Music
+- Make bass, mids and highs each move something clear, such as signs, windows, rain or steam.
+- Improve beat and drop detection, and test it with several styles of music.
+- Keep song memory: a song's drop is learned once and expected next time.
+- Make quiet parts feel calm and drops feel big, inside the flashing limit.
+
+Done when: someone can tell the song's energy with the sound off.
+
+### 5. Living world
+- Original characters with idle and walking animation.
+- Crowds, traffic, trains, shopkeepers, animals, changing weather.
+- Small events that make the city feel different each time.
+- Songs you play often leave a mark on the city.
+
+Done when: the city is interesting to watch for ten minutes.
+
+### 6. Social
+- Party mode: friends on the same Wi-Fi join from a phone. Review its safety first.
+- Shareable postcards and screenshots.
+- No accounts and no data collection.
+
+Done when: a friend can join from a phone, and a postcard can be saved and shared.
+
+### 7. Release
+- Choose the code license with the owner, and add a `LICENSE` file.
+- Check every asset against `CREDITS.md`.
+- Build and test Mac, Windows and Linux versions.
+- Write a simple README with pictures.
+- Before publishing, check that git history holds no private information. Commits include the
+  author's name and email address.
+
+Done when: a stranger can download it, run it and play a song without help.
+
+## Decisions still open (ask the owner)
+
+- Does the dragon stay in the realistic city, perhaps as a hologram?
+- Which open source license should the code use?
+
+## Working on this project
+
+- Godot 4.8 (.NET build): `~/Downloads/Godot_mono.app/Contents/MacOS/Godot`
+- Blender 5.3: `/Applications/Blender.app/Contents/MacOS/Blender`
+- The code is GDScript. There is no C#.
+- `main.tscn` starts `main.gd`, which handles sound, camera, menu and songs, and loads a world.
+- `worlds/neon_shrine.gd` is the night city. The other two worlds are built on top of it.
+- `memory.gd` remembers songs. `party.gd` is party mode.
