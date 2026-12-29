@@ -1,11 +1,8 @@
 extends Node3D
 
-const WORLDS = ["neon_shrine", "darbar_nights", "painted"]
-var world_index = 0
-var pick
 var memory = preload("res://memory.gd").new()
 var party = preload("res://party.gd").new()
-var world
+var city = preload("res://city/city.gd").new()
 var cam
 var env
 var player
@@ -13,7 +10,6 @@ var mic
 var hint
 var box
 var panel
-var overlay
 var song
 var known = false
 var queue = []
@@ -26,6 +22,7 @@ var look = Vector3(0, 4, -20)
 var t = 0.0
 var fast = 0.0
 var slow = 0.0
+var heard = 0.0
 var kick = 0.0
 var last_kick = 0.0
 var fire = 0.0
@@ -48,6 +45,7 @@ func _ready():
 	env.volumetric_fog_enabled = true
 	env.volumetric_fog_density = 0.01
 	env.fog_light_color = Color(0.04, 0.13, 0.22)
+	env.fog_enabled = true
 	env.fog_density = 0.007
 	var we = WorldEnvironment.new()
 	we.environment = env
@@ -70,28 +68,20 @@ func _ready():
 	mic.stream = AudioStreamMicrophone.new()
 	mic.bus = "Mic"
 	add_child(mic)
-	load_world(0)
+	add_child(city)
+	city.residents(memory.songs)
 	build_ui()
 	set_quality(0)
-	if FileAccess.file_exists("user://painted/backdrop.png"):
-		load_world(2)
 	get_window().files_dropped.connect(_on_drop)
 
 func build_ui():
 	var ui = CanvasLayer.new()
 	add_child(ui)
-	overlay = ColorRect.new()
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(overlay)
-	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.hide()
 	panel = PanelContainer.new()
 	panel.position = Vector2(16, 16)
 	ui.add_child(panel)
 	box = VBoxContainer.new()
 	panel.add_child(box)
-	pick = option(["Neon Shrine", "Darbar Nights", "Painted World (your art)"], load_world)
-	pick.select(world_index)
 	option(["Song files", "Mic or loopback input"], set_source)
 	var devices = AudioServer.get_input_device_list()
 	option(devices, func(i): AudioServer.input_device = devices[i])
@@ -116,7 +106,7 @@ func build_ui():
 	button("Save monthly postcard", postcard)
 	button("Start party mode", func(): hint.text = party.start())
 	hint = Label.new()
-	hint.text = "Drop songs or a .gdshader file here. H hides the panel, F fullscreen."
+	hint.text = "Drop songs here, or a picture for the billboards. H hides the panel, F fullscreen."
 	hint.position = Vector2(320, 24)
 	ui.add_child(hint)
 
@@ -134,24 +124,11 @@ func button(text, action):
 	b.pressed.connect(action)
 	box.add_child(b)
 
-func load_world(i):
-	if world:
-		world.queue_free()
-	world = load("res://worlds/%s.gd" % WORLDS[i]).new()
-	add_child(world)
-	env.fog_enabled = i == 0
-	world_index = i
-	if pick:
-		pick.select(i)
-	var painted = i == 2
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if painted else Environment.TONE_MAPPER_ACES
-	env.volumetric_fog_density = 0.0 if painted else 0.01
-	env.glow_bloom = 0.02 if painted else 0.2
-	env.adjustment_contrast = 1.0 if painted else 1.12
-	world.residents(memory.songs)
-
 func set_source(i):
 	source = i
+	heard = 0.0
+	fast = 0.0
+	slow = 0.0
 	if i == 1:
 		player.stop()
 		song = null
@@ -170,12 +147,10 @@ func set_quality(i):
 func _on_drop(files):
 	if files[0].get_extension().to_lower() in ["png", "jpg", "jpeg", "webp"]:
 		for file in files:
-			var stem = file.get_file().get_basename().to_lower()
-			var painted = stem.begins_with("backdrop") or stem.begins_with("front") or stem.begins_with("dragon") or stem.begins_with("character")
-			if painted and world_index != 2:
-				load_world(2)
 			var image = Image.load_from_file(file)
-			hint.text = "Added " + stem if image and world.poster(image, file) else "Couldn't use that picture here."
+			if image:
+				city.poster(image)
+			hint.text = "Added " + file.get_file() if image else "Couldn't use that picture."
 		return
 	queue = Array(files)
 	next_song()
@@ -205,7 +180,7 @@ func next_song():
 	var month = memory.month()
 	song.plays[month] = song.plays.get(month, 0) + 1
 	memory.save()
-	world.residents(memory.songs)
+	city.residents(memory.songs)
 	cool = 0.0
 	hint.text = song.title + ("  (remembered)" if known else "  (learning)")
 
@@ -260,7 +235,9 @@ func _process(delta):
 			v[i] = v[i] / max(peaks[i], 0.4)
 		v[i] = clampf(v[i] * gains[i], 0.0, 1.0)
 	fast = lerpf(fast, bass, 1.0 - exp(-delta * 3.0))
-	slow = lerpf(slow, bass, 1.0 - exp(-delta * 0.2))
+	# Usual bass level: a plain average at first, so a steady intro is not mistaken for a drop
+	heard += delta
+	slow = lerpf(slow, bass, max(1.0 - exp(-delta * 0.2), delta / heard))
 	# At most about 3 pulses a second
 	if bass > fast * 1.08 and bass > 0.35 and t - last_kick > 0.34:
 		kick = 1.0
@@ -268,7 +245,7 @@ func _process(delta):
 	kick = move_toward(kick, 0.0, delta * 3.0)
 	cool -= delta
 	fire = max(fire - delta, 0.0)
-	var drop = cool <= 0.0 and fast > slow * 1.2 and fast > 0.45
+	var drop = heard > 8.0 and cool <= 0.0 and fast > slow * 1.2 and fast > 0.45
 	var hush = false
 	if player.playing and song:
 		var now = player.get_playback_position()
@@ -279,7 +256,7 @@ func _process(delta):
 				hush = true
 			if known and now >= d and now - d < 0.5 and fire <= 0.0:
 				breathe()
-		if not known and drop and now > 8.0:
+		if not known and drop:
 			breathe()
 			song.drops.append(now)
 	elif source == 1 and drop:
@@ -288,21 +265,18 @@ func _process(delta):
 	if guest == "fire" and cool < 10.0:
 		breathe()
 	elif guest == "spark":
-		world.burst()
+		city.burst()
 	env.tonemap_exposure = lerpf(env.tonemap_exposure, 0.4 if hush else 1.0, 1.0 - exp(-delta * 2.0))
-	var want = world.eye + Vector3(sin(t * 0.13) * 3.5, sin(t * 0.21), sin(t * 0.09) * 3.0)
-	var aim = world.target
+	var want = city.EYE + Vector3(sin(t * 0.13) * 3.5, sin(t * 0.21), sin(t * 0.09) * 3.0)
+	var aim = city.TARGET
 	if fire > 0.0:
-		want = world.eye + Vector3(-4.5, -2.5, -4.0)
-		aim = world.focus()
+		want = city.EYE + Vector3(-4.5, -2.5, -4.0)
+		aim = city.focus()
 	cam.position = cam.position.lerp(want, 1.0 - exp(-delta))
 	look = look.lerp(aim, 1.0 - exp(-delta * 2.0))
 	cam.look_at(look)
-	world.react(t, v[0], v[1], v[2], kick, fire > 0.0)
-	if overlay.visible:
-		overlay.material.set_shader_parameter("bass", v[0])
-		overlay.material.set_shader_parameter("mid", v[1])
-		overlay.material.set_shader_parameter("high", v[2])
+	city.react(t, v[0], v[2], kick, fire > 0.0)
 
 func _exit_tree():
+	mic.stop()
 	memory.save()

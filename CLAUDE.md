@@ -21,7 +21,7 @@ signs and original characters.
 
 ## Plan
 
-Status: setup is done. Cleanup has not started. Ask the owner first.
+Status: setup and cleanup are done. Look has not started. Ask the owner first.
 
 ### 1. Setup
 - Write this plan.
@@ -101,6 +101,9 @@ Done when: a stranger can download it, run it and play a song without help.
   Godot prints "Unexpected status during RPC connection" and then imports the slower way. That is
   harmless: the test model came through correctly.
 - The code is GDScript. There is no C#.
-- `main.tscn` starts `main.gd`, which handles sound, camera, menu and songs, and loads a world.
-- `worlds/neon_shrine.gd` is the night city. The other two worlds are built on top of it.
+- `main.tscn` starts `main.gd`, which handles sound, camera, menu and songs.
+- `city/city.gd` builds the city and passes the music to each part: `buildings`, `billboards`,
+  `traffic`, `signs`, `rooftop` (crowd and shrine), `dragon`, `weather`.
+- `city/part.gd` holds the tools they all share (colors, materials, shapes, lights, text).
+- Not tested yet: a real microphone, and party mode from a real phone.
 - `memory.gd` remembers songs. `party.gd` is party mode.

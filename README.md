@@ -1,12 +1,26 @@
 # Afterglow
 
-1. Install Godot 4.4 or newer (standard build) from godotengine.org.
-2. Open Godot, choose Import, pick project.godot.
-3. Press the Play button, then drag an MP3, OGG or WAV onto the window. Space makes the dragon breathe fire.
+A music visualizer made in Godot: a cyberpunk Japanese city at night that reacts to your songs.
+Version 1 is in progress. The city is still an early, simple version.
 
-Controls: H hides the panel, F is fullscreen, Space triggers the big moment.
+## Run it
 
-- Drop several songs to queue them. A song is learned on first play and its drop is anticipated next time.
-- Desktop audio for now needs a loopback input chosen in the panel (BlackHole on Mac, Stereo Mix on some Windows PCs, a monitor source on Linux). Turn on "Mic or loopback input".
-- Party mode opens port 8910 on your Wi-Fi until you close the app. Use it only on networks you trust.
-- Only load shaders you trust: the flashing limit does not cover them.
+1. Install Godot 4.8 from godotengine.org.
+2. Open Godot, choose Import, and pick `project.godot`.
+3. Press the Play button, then drag an MP3, OGG or WAV onto the window.
+
+## Controls
+
+- Space: the big moment (the dragon breathes fire)
+- H: hide or show the panel
+- F: fullscreen
+
+## Good to know
+
+- Drop several songs to queue them. Afterglow learns where a song's drop is on first play and expects it next time.
+- Drop a PNG, JPG or WEBP picture to show it on a billboard.
+- To react to other apps' sound, choose "Mic or loopback input" and pick a loopback device in the panel (BlackHole on Mac, Stereo Mix on some Windows PCs, a monitor source on Linux).
+- "Save monthly postcard" saves `afterglow-postcard.png` in your Pictures folder and replaces the previous one.
+- Party mode lets phones on your Wi-Fi trigger effects. It opens port 8910 until you close the app, so use it only on networks you trust.
+
+Credits for artwork are in `CREDITS.md`.
