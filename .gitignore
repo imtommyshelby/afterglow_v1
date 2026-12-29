@@ -13,3 +13,6 @@
 
 # macOS
 .DS_Store
+
+# Private reference pictures (never publish)
+/references/
