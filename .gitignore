@@ -1,0 +1,15 @@
+# Godot's local cache (rebuilt automatically)
+.godot/
+.mono/
+/android/
+
+# Finished builds
+/build/
+/export/
+
+# Blender backup files
+*.blend1
+*.blend2
+
+# macOS
+.DS_Store
