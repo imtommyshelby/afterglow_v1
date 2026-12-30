@@ -140,15 +140,6 @@ func words(text, at, color, size, parent = null):
 	(parent if parent else self).add_child(l)
 	return l
 
-func figure(file, at, height):
-	var sprite = Sprite3D.new()
-	sprite.texture = load("res://art/%s.svg" % file)
-	sprite.pixel_size = height / 1440.0
-	sprite.position = at
-	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	add_child(sprite)
-	return sprite
-
 func soft_dot():
 	var g = Gradient.new()
 	g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0)])

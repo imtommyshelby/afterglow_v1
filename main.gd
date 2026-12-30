@@ -4,11 +4,13 @@ var memory = preload("res://memory.gd").new()
 var party = preload("res://party.gd").new()
 var city = preload("res://city/city.gd").new()
 var cam
+var you
 var env
 var player
 var mic
 var ui = CanvasLayer.new()
 var hint
+var tip          # what the E key does here, and what people say
 var box
 var panel
 var song
@@ -57,7 +59,12 @@ func _ready():
 	mic.bus = "Mic"
 	add_child(mic)
 	add_child(city)
+	you = preload("res://explorer.gd").new()
+	you.world = city.world
+	you.people = city.people
+	add_child(you)
 	city.residents(memory.songs)
+	you.residents = city.people.residents
 	build_ui()
 	set_quality(0)
 	resized = get_window().size
@@ -94,9 +101,22 @@ func build_ui():
 	button("Save monthly postcard", postcard)
 	button("Start party mode", func(): hint.text = party.start())
 	hint = Label.new()
-	hint.text = "Drop songs here, or a picture for the billboards. H hides the panel, F fullscreen."
+	hint.text = "Drop songs here, or a picture for the screens. Click to walk, H hides this panel, F is full screen."
 	hint.position = Vector2(320, 24)
 	ui.add_child(hint)
+	tip = Label.new()
+	tip.position = Vector2(500, 760)
+	tip.custom_minimum_size = Vector2(600, 90)
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.add_theme_constant_override("outline_size", 8)
+	tip.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	tip.add_theme_font_size_override("font_size", 20)
+	var letters = SystemFont.new()
+	letters.font_weight = 600
+	letters.font_names = PackedStringArray(["Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic"])
+	tip.add_theme_font_override("font", letters)
+	ui.add_child(tip)
 
 func option(items, action):
 	var o = OptionButton.new()
@@ -128,7 +148,7 @@ func set_quality(i):
 	quality = i
 	# Picture height, 3D detail height, frame limit, floor mirror height.
 	# A 5K screen has far too many pixels to fill 60 times a second, so we draw smaller and scale up.
-	var q = [[1440.0, 1080.0, 60, 432.0], [1080.0, 720.0, 30, 0.0], [2160.0, 1440.0, 0, 720.0]][i]
+	var q = [[1440.0, 1080.0, 60, 360.0], [1080.0, 720.0, 30, 0.0], [2160.0, 1440.0, 0, 720.0]][i]
 	var window = get_window()
 	var real = max(1.0, window.size.y)
 	var tall = min(real, q[0])
@@ -207,7 +227,7 @@ func postcard():
 func _unhandled_input(event):
 	if not (event is InputEventKey and event.pressed):
 		return
-	if event.keycode == KEY_SPACE:
+	if event.keycode == KEY_G:
 		breathe()
 	elif event.keycode == KEY_H:
 		panel.visible = not panel.visible
@@ -272,12 +292,22 @@ func _process(delta):
 	var want = Layout.EYE + Vector3(sin(t * 0.13) * 0.5, sin(t * 0.21) * 0.2, sin(t * 0.09) * 0.5)
 	var aim = Layout.target()
 	if fire > 0.0:
-		want = Layout.EYE + Vector3(-1.5, -0.4, -1.0)
-		aim = city.focus()
-	cam.position = cam.position.lerp(want, 1.0 - exp(-delta))
-	look = look.lerp(aim, 1.0 - exp(-delta * 2.0))
+		aim = Layout.target().lerp(city.focus(), 0.35)
+	if you.free:
+		var view = you.view()
+		cam.position = cam.position.lerp(view[0], 1.0 - exp(-delta * 14.0)) if cam.position.distance_to(view[0]) < 25.0 else view[0]
+		look = view[1]
+		cam.fov = lerpf(cam.fov, 64.0, 1.0 - exp(-delta * 3.0))
+	else:
+		cam.position = cam.position.lerp(want, 1.0 - exp(-delta)) if cam.position.distance_to(want) < 25.0 else want
+		look = look.lerp(aim, 1.0 - exp(-delta * 2.0))
+		cam.fov = lerpf(cam.fov, Layout.FOV, 1.0 - exp(-delta * 3.0))
 	cam.look_at(look)
-	city.react(t, v[0], v[2], kick, fire > 0.0)
+	you.note_time = max(you.note_time - delta, 0.0)
+	var offer: Variant = you.offer() if you.free else null
+	tip.text = (you.note + "\n" if you.note_time > 0.0 else "") + (("E: " if offer[1] else "") + offer[0] if offer else "")
+	hint.visible = panel.visible
+	city.react(t, delta, v[0], v[2], kick, fire > 0.0, you.position if you.free else Layout.EYE, cam.position, -cam.global_basis.z)
 
 func _exit_tree():
 	mic.stop()

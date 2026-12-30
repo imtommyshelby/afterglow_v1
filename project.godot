@@ -31,10 +31,10 @@ window/size/viewport_height=900
 
 project/assembly_name="Afterglow"
 
-[rendering]
-
-anti_aliasing/quality/msaa_3d=1
-
 [editor_plugins]
 
 enabled=PackedStringArray("res://addons/smart_planar_reflector/plugin.cfg", "res://addons/terrain_3d/plugin.cfg")
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=1

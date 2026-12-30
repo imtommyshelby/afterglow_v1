@@ -1,22 +1,44 @@
 shader_type spatial;
 render_mode unshaded;
-// Big LED screens. Dim, slow and out of focus until the signs step gives them real artwork.
-uniform vec3 a : source_color;
-uniform vec3 b : source_color;
-uniform sampler2D art : source_color;
-uniform float has_art = 0.0;
+// Giant LED screens. INSTANCE_CUSTOM: which picture, brightness. COLOR.r: 1 = a face drawn in lines of light on a tower
+uniform sampler2DArray art : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float energy = 1.0;
-uniform vec2 metres = vec2(10.0);
-float blob(vec2 p, vec2 c, float r) { return exp(-dot(p - c, p - c) / (r * r)); }
+uniform float beat = 0.0;
+varying flat vec4 id;
+varying flat vec2 metres;
+varying flat float lines;
+varying vec3 facing;
+varying vec3 at;
+void vertex() {
+	id = INSTANCE_CUSTOM;
+	lines = COLOR.r;
+	metres = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
+	facing = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 void fragment() {
-	vec2 p = UV * metres / max(metres.x, metres.y);
-	float t = TIME * 0.05;
-	float shape = blob(p, vec2(0.25 + 0.1 * sin(t * 2.1), 0.3), 0.22) + 0.8 * blob(p, vec2(0.45, 0.65 + 0.1 * cos(t * 1.7)), 0.26);
-	vec3 c = mix(a * 0.25, b, clamp(shape, 0.0, 1.0)) * (0.35 + 0.4 * shape);
-	c = mix(c, texture(art, UV).rgb, has_art);
-	vec2 led = UV * metres * 7.0;
-	vec2 dots = smoothstep(0.5, 0.25, abs(fract(led) - 0.5));
-	float far = clamp(max(fwidth(led.x), fwidth(led.y)) * 1.5, 0.0, 1.0);
-	c *= mix(0.35 + 0.9 * dots.x * dots.y, 0.65, far);
-	ALBEDO = c * energy * mix(2.3, 2.8, has_art);
+	vec2 uv = UV;
+	if (lines > 0.5) {
+		uv = vec2(0.5) + (UV - 0.5) * vec2(0.80, 0.62) - vec2(0.0, 0.10);
+	}
+	vec3 c = texture(art, vec3(uv, id.x)).rgb;
+	vec2 led = UV * metres * 9.0;
+	float px = max(fwidth(led.x), fwidth(led.y));
+	vec2 dots = smoothstep(0.5, 0.22, abs(fract(led) - 0.5));
+	float close = clamp(1.0 - px * 1.6, 0.0, 1.0);
+	c *= mix(0.72, 0.30 + 1.0 * dots.x * dots.y, close);
+	// A slow bright bar rolls down the panel
+	c *= 1.0 + 0.10 * smoothstep(0.90, 1.0, sin(UV.y * 5.0 - TIME * 0.7 + id.x));
+	vec3 look = normalize(CAMERA_POSITION_WORLD - at);
+	c *= 0.55 + 0.45 * smoothstep(0.0, 0.6, dot(look, facing));
+	float power = 1.75;
+	if (lines > 0.5) {
+		float grey = pow(dot(c, vec3(0.35, 0.45, 0.2)) * 1.35, 1.5);
+		float row = UV.y * metres.y * 0.8;
+		float r = smoothstep(0.55, 0.15, abs(fract(row) - 0.5));
+		float bars = mix(r, 0.5, clamp(fwidth(row) * 1.2, 0.0, 1.0));
+		c = mix(vec3(0.62, 0.06, 1.0), vec3(0.12, 0.30, 1.0), smoothstep(0.35, 0.8, UV.x)) * (grey * 2.4 + 0.10) * (0.25 + bars);
+		power = 2.4;
+	}
+	ALBEDO = c * power * id.y * energy * (1.0 + beat * 0.18);
 }

@@ -21,8 +21,9 @@ signs and original characters.
 
 ## Plan
 
-Status: setup and cleanup are done. Look is in progress: steps 1 to 3 of 6 (camera and layout, buildings,
-lighting and fog) are built. Steps 2 and 3 are waiting for the owner's OK. Next is step 4, signs.
+Status: setup and cleanup are done. In Look, the owner asked (December 2026) for an open world that matches
+`references/` (subfolders: scenes and buildings, characters, dragon). A first version of all of it is built: endless city,
+signs, dragon, eight characters, walking and flying. It waits for the owner's OK. Ask before starting phase 4.
 
 ### 1. Setup
 - Write this plan.
@@ -60,7 +61,7 @@ with `references/`, fix the differences, show the owner, wait.
   neon signs, giant anime billboards, flying cars, steam, puddles.
 - Dragon: mechanical, indigo scales, glowing circuits, red eyes, horns, whiskers, claws. Fire on drops.
 - Tech: modular building pieces from Blender, MultiMesh with LOD, PBR textures, planar reflections on wet
-  floors only, bloom, volumetric fog, color grading, Terrain3D for ground and hills.
+  floors only, bloom, volumetric fog, color grading.
 - Characters: adult anime characters made with VRoid Studio and godot-vrm. Each new remembered song brings
   one resident, who arrives by train, lift or hologram with a name tag. No two look alike. Often-played songs
   upgrade their resident; neglected ones fade and leave, and their building slowly becomes a ruin.
@@ -109,7 +110,8 @@ Done when: a stranger can download it, run it and play a song without help.
 
 ## Decisions still open (ask the owner)
 
-- Does the dragon stay in the realistic city, perhaps as a hologram?
+- Terrain3D is installed but no longer used, because the endless city has no hills. Remove it?
+- Characters are sculpted by our own script. Swap them for VRoid Studio models later?
 - Which open source license should the code use?
 
 ## Working on this project
@@ -123,21 +125,28 @@ Done when: a stranger can download it, run it and play a song without help.
 - `main.tscn` starts `main.gd`, which handles sound, camera, menu and songs.
 - Plugins in `addons/`: Terrain3D 1.1.0 and Smart Planar Reflector 1.1, both tested on Godot 4.8 on macOS.
   Terrain3D's phone and web files were left out.
-- `city/layout.gd` is the composition: each main building is placed by where it appears in the picture
-  and how far away it is. Scale is 1 unit = 1 metre.
+- The open world: `city/plan.gd` decides what stands on each 80 m block (only numbers, same result every time, safe on
+  another thread). `city/world.gd` builds blocks near you and removes far ones. `shown()` and `limit()` in the plan shape
+  what the balcony sees. Scale is 1 unit = 1 metre.
+- `explorer.gd` is you: walking, the E key, lift, flying car, changing character. `city/people.gd` is the crowd, the
+  residents (one per remembered song) and all bodies. People have no skeleton: `shaders/people.gdshaderinc` bends them.
+- `city/dragon.gd` flies the dragon. Its body is one straight mesh bent in `shaders/dragon.gdshader`.
+- Characters and dragon are rebuilt with `tools/people.py` or `tools/dragon.py` (makes .npz files), then
+  `tools/blender/pack.py` (makes the .glb; use `--light` for people). `tools/portraits.py` holds the cast's looks.
 - Speed: the screen caps at 60, so a frame rate of 60 hides the real cost. To measure it, raise
   `scaling_3d_scale` until it drops below 60. Balanced draws 1440 lines with 1080 lines of 3D.
 - Building pieces are made by scripts, so they can be changed and made again:
   `tools/blender/facades.py` (wall textures), `tools/blender/parts.py` (roofs, pipes, bridges, cars),
   `tools/lights.py` (lit rooms). `tools/` is hidden from Godot.
-- `city/mood.gd` holds fog, bloom and color. `city/light_map.gd` adds up every `glow()` lamp once at startup
-  into a 3D map that the walls and the mist read. Real lamps cost far too much: 15 ms a frame.
-  Because of that, `glow()` lamps cannot move or change with the music. Use `lamp()` for the few that must.
+- `city/mood.gd` holds fog, bloom and color. `city/light_map.gd` adds up the nearest 200 neon lamps
+  into a 3D map around you, again each time you have moved a little, that the walls and the mist read. Real lamps cost far too much: 15 ms a frame.
+  Because of that, neon lamps cannot move or change with the music. Use `lamp()` for the few that must.
 - Godot ignores a fog volume's glow when its density is zero, and rounds faint glow down in coarse steps.
   `shaders/mist.gdshader` works around both.
-- Measured in Balanced at 5K: 14.5 ms a frame with a dragon fire moment. The limit is 16.7.
-- `city/city.gd` builds the city and passes the music to each part: `buildings`, `billboards`,
-  `traffic`, `signs`, `balcony` (floor, figure, residents), `dragon`, `weather`, `ground`.
+- Measured in Balanced at 5K: balcony 12.2 ms, dragon fire 13.9, busy crossing 14.4, Eco about 9. The limit is 16.7.
+  Far people use a light mesh and are not in the mirror; drawing them in full cost 8 ms.
+- `city/city.gd` starts every part and passes on your position and the music: `world`, `traffic`, `balcony` (deck, lift,
+  mirror), `dragon`, `people`, `weather`.
 - `city/part.gd` holds the tools they all share (colors, materials, shapes, lights, text).
 - Not tested yet: a real microphone, and party mode from a real phone.
 - `memory.gd` remembers songs. `party.gd` is party mode.

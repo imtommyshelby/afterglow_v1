@@ -169,5 +169,36 @@ for i in range(9):
         if k%3==0: p.box((c*(r-1.5),s*(r-1.5),z-2.2),(1.9,.16,1.3),(.045,.045,.05),rot=Matrix.Rotation(a,3,"Z"))
 p.box((2,1,84),(3,3,4),(.06,.06,.07),bevel=.1); p.tube((0,0,82),(0,0,96),.18,STEEL); p.box((0,0,96.2),(.5,.5,.5),RED,True); p.done()
 
+# Street pieces. The building or the kerb is behind them, the road is towards -Y.
+p = Part("awning"); p.box((0,-.45,0),(5.1,.95,.12),(.05,.05,.055)); p.box((0,-.93,-.05),(5.1,.05,.32),(.09,.09,.1)); p.box((0,-.965,.06),(5.0,.02,.05),WHITE,True)
+for x in (-1.6,0,1.6): p.tube((x,-.5,-.12),(x,-.5,-.06),.09,(1,.8,.5),True,seg=8)
+p.box((0,-.3,.25),(5.1,.5,.38),(.06,.06,.065)); p.done()
+
+p = Part("pole"); p.tube((0,0,0),(0,0,10.5),.17,(.13,.13,.125),seg=10,r2=.12)
+for z, w in ((9.8,2.2),(9.1,1.6)):
+    p.box((0,0,z),(w,.1,.1),STEEL)
+    for k in (-1,-.5,.5,1): p.tube((k*w*.46,0,z+.05),(k*w*.46,0,z+.25),.05,PALE,seg=6)
+p.tube((.42,-.1,7.2),(.42,-.1,8.3),.3,PALE,seg=14); p.tube((.42,-.1,8.3),(.42,-.1,8.42),.32,STEEL,seg=14); p.box((-.25,-.1,6.2),(.3,.35,.6),PALE); p.box((0,-.13,2.6),(.36,.04,.9),(.45,.36,.05)); p.tube((.12,.1,0),(.12,.1,8),.04,DARK,seg=5)
+for k in range(12): p.tube((-.28,0,2.2+k*.5),(.28,0,2.2+k*.5),.018,STEEL,seg=4)
+p.done()
+
+p = Part("lamppost"); p.box((0,0,.25),(.32,.32,.5),DARK,bevel=.04); p.tube((0,0,.4),(0,0,6.6),.09,(.05,.055,.065),seg=8,r2=.06); p.tube((0,0,6.5),(0,-1.7,6.75),.05,(.05,.055,.065),seg=6); p.box((0,-1.4,6.72),(.26,1.0,.1),DARK,bevel=.03); p.box((0,-1.4,6.66),(.2,.85,.04),WHITE,True); p.box((0,-.1,3.4),(.05,.05,1.4),CYAN,True); p.done()
+
+p = Part("bollards")
+for k in range(5): p.tube((-2+k,0,0),(-2+k,0,.8),.06,(.09,.09,.1),seg=8); p.tube((-2+k,0,.62),(-2+k,0,.7),.065,AMBER,True,seg=8)
+for z in (.45,.75): p.tube((-2,0,z),(2,0,z),.03,STEEL,seg=5)
+p.done()
+
+# Raised road, 40 metres long, 13 above the street
+p = Part("highway"); p.box((0,0,13),(40,15,.9),(.07,.075,.085)); p.box((0,0,12.2),(40,9,.9),(.05,.055,.065),bevel=.2)
+for s in (-1,1):
+    p.box((0,s*7.4,14.0),(40,.25,1.3),(.10,.105,.115)); p.box((0,s*7.56,13.6),(40,.05,.12),CYAN,True); p.box((0,s*7.2,13.55),(40,.12,.06),CYAN,True)
+    for k in range(9): p.box((-18+k*4.5,s*7.62,13.4),(.25,.3,1.9),STEEL)
+    for k in range(3): p.tube((-20,s*(5+k*.5),12.3),(20,s*(5+k*.5),12.3),.13,RUST if k%2 else STEEL,seg=6)
+for k in range(10): p.box((-18+k*4,0,13.47),(2.2,.22,.04),(1,.12,.6),True)
+p.box((0,0,11.3),(2.2,12.5,1.0),(.085,.09,.1),bevel=.12); p.box((0,0,5.4),(1.7,2.8,11),(.09,.095,.105),bevel=.25); p.box((0,-1.43,2.2),(1.2,.04,.5),(1,.5,.1),True); p.box((0,1.43,2.2),(1.2,.04,.5),(1,.5,.1),True)
+for x in (-14,-4,6,16): p.box((x,0,11.7),(1.4,.3,.08),WHITE,True)
+p.done()
+
 bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB", export_vertex_color="NAME", export_vertex_color_name="Col", export_all_vertex_colors=False, export_yup=True, export_apply=False)
 print("PARTS", [(o.name, len(o.data.polygons)) for o in bpy.data.objects])

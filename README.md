@@ -1,7 +1,8 @@
 # Afterglow
 
 A music visualizer made in Godot: a cyberpunk Japanese city at night that reacts to your songs.
-Version 1 is in progress. The city is still an early, simple version.
+Walk its wet streets, ride a flying car, meet the people your songs bring, and watch the dragon breathe fire when the beat drops.
+Version 1 is in progress.
 
 ## Run it
 
@@ -11,14 +12,28 @@ Version 1 is in progress. The city is still an early, simple version.
 
 ## Controls
 
-- Space: the big moment (the dragon breathes fire)
-- H: hide or show the panel
-- F: fullscreen
+You start on the balcony. Click the picture, or press W, to take control.
+
+| Key | What it does |
+| --- | --- |
+| W A S D and mouse | Walk and look around |
+| Shift, Space | Run, jump |
+| E | Use what is in front of you: lift, shop, flying car, a resident |
+| Tab | Change character |
+| C | Back to the calm balcony view, and back again |
+| G | The dragon breathes fire now |
+| Mouse wheel | Move the camera closer or further away |
+| Esc | Free the mouse |
+| H, F | Hide the panel, fullscreen |
+
+In a flying car: W and S to go, mouse to steer, Space up, Shift down.
 
 ## Good to know
 
 - Drop several songs to queue them. Afterglow learns where a song's drop is on first play and expects it next time.
-- Drop a PNG, JPG or WEBP picture to show it on a billboard.
+- Drop a PNG, JPG or WEBP picture to show it on the giant screens.
+- The city never ends: new blocks appear as you travel, and the same place always looks the same.
+- Each remembered song brings one resident, who waits in front of the balcony tower.
 - To react to other apps' sound, choose "Mic or loopback input" and pick a loopback device in the panel (BlackHole on Mac, Stereo Mix on some Windows PCs, a monitor source on Linux).
 - "Save monthly postcard" saves `afterglow-postcard.png` in your Pictures folder and replaces the previous one.
 - Party mode lets phones on your Wi-Fi trigger effects. It opens port 8910 until you close the app, so use it only on networks you trust.
