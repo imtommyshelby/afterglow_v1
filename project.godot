@@ -35,6 +35,10 @@ project/assembly_name="Afterglow"
 
 enabled=PackedStringArray("res://addons/smart_planar_reflector/plugin.cfg", "res://addons/terrain_3d/plugin.cfg")
 
+[rendering]
+
+anti_aliasing/quality/msaa_3d=1
+
 [shader_globals]
 
 music={
@@ -49,7 +53,3 @@ pulse={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
-
-[rendering]
-
-anti_aliasing/quality/msaa_3d=1
