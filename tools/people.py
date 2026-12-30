@@ -193,7 +193,7 @@ def person(n, out):
         arms = (.030 - (sh + .012 - np.abs(P[..., 0]))) if not sleeves else -1.0; return cut(hem - z, opening, slit, z - 1.405, arms)
     wave = lambda v: step(1.0, .45, v[:, 2])
     v = put(lambda P: cut(shell(cloth(P), .002, .0062), coat(P)), (-.38, -.32, hem - .02), (.38, .34, 1.43), .0078, C, keep=.45, weight=wave)
-    put(lambda P: cut(shell(cloth(P), -.0100, .0046), coat(P) + .004), (-.38, -.32, hem - .02), (.38, .34, 1.43), .0060, C2, keep=.32, weight=wave)
+    put(lambda P: cut(shell(cloth(P), -.0140, .0040), coat(P) + .004), (-.38, -.32, hem - .02), (.38, .34, 1.43), .0060, C2, keep=.32, weight=wave)
     if kind == "bomber": put(lambda P: cut(shell(cloth(P), .004, .009), np.abs(P[..., 2] - .985) - .020, np.where(P[..., 1] < 0, .046 - np.abs(P[..., 0]), -1)), (-.24, -.20, .95), (.24, .20, 1.02), .006, C2, keep=.42)
     for s in (-1, 1):   # glowing edge along the opening
         zs = np.linspace(1.37, hem + .012, 14); pts = []
@@ -274,7 +274,7 @@ def person(n, out):
     if "phones" in gear:   # headphones around the neck
         ts = np.linspace(.55, math.tau - .55, 26); v, f, _ = sweep(np.array([(.098 * math.sin(t), .012 - .092 * math.cos(t), 1.424 + .018 * math.cos(t)) for t in ts]), .010, .0065, (0, 0, 1)); M.add(v, f, blk); body_first = M.p.pop(); M.p.insert(first, body_first)
         for s in (-1, 1): q = A(s * .056, -.090, 1.412); w = mesh(lambda P: cut(np.hypot(P[..., 0] - q[0], P[..., 2] - q[2]) - .033, np.abs(P[..., 1] - q[1] - .02 * np.abs(P[..., 0]) / .05) - .015) - .004, q - .055, q + .055, .0055); M.add(*w, blk, keep=.45); M.p.insert(first, M.p.pop()); v, f, _ = sweep(np.array([q + A(.021 * math.cos(t), -.018, .021 * math.sin(t)) for t in np.linspace(0, math.tau, 20)]), .0035, .003, (0, 1, 0)); M.add(v, f, trim); M.p.insert(first, M.p.pop())
-    for p in M.p[1:first]: p["keep"] *= .62   # smooth clothes need fewer triangles than faces and hair
+    for p in M.p[1:first]: p["keep"] *= 1.0 if hem < .9 and (p["uv2"][:, 0] == 5).any() else .62   # smooth clothes need fewer triangles, but long coats bend
     # ---- long legs, then the right height
     for p in M.p: v = p["v"]; v[:, 2] = np.where(v[:, 2] < .93, v[:, 2] * LEGS, v[:, 2] + .93 * (LEGS - 1)); p["v"] = v * (lk["tall"] / BASE)
     M.save(f"{out}/{n}.npz"); print(n, int(sum(len(p["f"]) * p["keep"] for p in M.p)), flush=True)
