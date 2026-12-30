@@ -4,6 +4,7 @@ render_mode skip_vertex_transform;
 // COLOR.r x 8 = style (office, homes, works, louvre), COLOR.g = 0 looked after, 1 a ruin
 // INSTANCE_CUSTOM: random, tint, window brightness, size of one window cell
 #include "res://shaders/city.gdshaderinc"
+#include "res://shaders/music.gdshaderinc"
 uniform sampler2DArray color_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray normal_map : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray orm_map : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -17,6 +18,7 @@ varying vec3 at;
 varying vec3 facing;
 varying vec3 along;
 varying float across;
+varying float up;
 varying flat vec4 id;
 varying flat float style;
 varying flat float worn;
@@ -79,6 +81,7 @@ void vertex() {
 	vec3 n = normalize(NORMAL / size);
 	vec3 t = abs(n.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n));
 	local = VERTEX * size;
+	up = VERTEX.y + 0.5; // 0 at the foot of this building, 1 at its top
 	across = dot(local, t);
 	id = solo.w > 0.0 ? solo : INSTANCE_CUSTOM;
 	style = solo.w > 0.0 ? 3.0 : floor(COLOR.r * 8.0 + 0.5);
@@ -164,6 +167,21 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, 0.95, max(max(broken, hole), moss));
 		METALLIC *= 1.0 - worn;
 	}
+	// Mids are the job of the windows: every tower is an equalizer. Each column of rooms lights up as high as the music goes
+	float ring = drop_wave(at);
+	if (pulse.w > 0.0 && glass > 0.02) {
+		float bar = music.y * (0.42 + 0.72 * dice(vec2(floor(cells.x / 5.0), floor(id.x * 97.0)))) + 0.05 * sin(music_at.w * 0.7854 + cells.x * 0.12 + id.y * 40.0);
+		float floors = floor(cells.y) * 3.2 * id.w;
+		float here = up + (floors - at.y) / max(at.y / max(up, 0.02), 8.0);
+		float below = smoothstep(0.03, -0.03, here - bar);
+		float cap = smoothstep(0.05, 0.0, abs(here - bar + 0.02)) * music.y;
+		lit *= mix(1.0, mix(0.16, 1.45, below) + cap * 1.4, pulse.w);
+		// Below the bar even dark rooms glow a little, from cool at the foot to hot at the top
+		vec3 hot = mix(mix(vec3(0.03, 0.42, 0.62), vec3(0.30, 0.10, 0.75), step(0.5, id.y)), vec3(0.95, 0.08, 0.42), smoothstep(0.15, 0.95, here));
+		float pane = 0.55 + 0.45 * dice(floor(cells) + floor(id.x * 50.0));
+		lit += hot * pane * (below * 1.05 + cap * 1.9) * music.y * music.w * pulse.w;
+	}
+	lit += ring * (lit * 2.0 + vec3(0.15, 0.85, 1.10) * glass * 1.6);
 	// Glass shows the neon across the street, most of all at a flat angle
 	float sheen = 0.05 + 0.95 * pow(1.0 - clamp(dot(facing, to_eye), 0.0, 1.0), 5.0);
 	vec3 across_street = neon_mirror(at, reflect(-to_eye, normalize(facing + along * lean.x * 0.02)), 16.0) * glass * sheen * step(far, 160.0);

@@ -1,16 +1,17 @@
 shader_type spatial;
 render_mode unshaded;
+#include "res://shaders/music.gdshaderinc"
 // Every neon sign, from one picture. INSTANCE_CUSTOM: which sign, brightness, 1 = plain line of light
 uniform sampler2D signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform float beat = 0.0;
-uniform float energy = 1.0;
 varying flat vec4 id;
 varying flat vec3 plain;
 varying flat vec3 tint;
+varying flat float wave;
 void vertex() {
 	id = INSTANCE_CUSTOM;
 	plain = NORMAL;
 	tint = COLOR.rgb;
+	wave = drop_wave(MODEL_MATRIX[3].xyz);
 }
 void fragment() {
 	float n = id.x;
@@ -26,7 +27,9 @@ void fragment() {
 	float seed = fract(n * 0.377 + id.y * 7.13);
 	// One tube in nine is tired: it dims slowly and never flashes
 	float tired = seed > 0.89 ? 0.62 + 0.38 * smoothstep(-0.2, 0.4, sin(TIME * (0.7 + seed)) + 0.5 * sin(TIME * 1.9)) : 1.0;
-	float live = 1.0 + beat * (seed < 0.5 ? 0.45 : 0.1);
+	// Bass is the job of the signs: half of them pump with it, the others only breathe. All are dimmer in calm parts
+	float energy = mix(0.92, 0.26 + 0.86 * music.w, pulse.w);
+	float live = 1.0 + pulse.w * (seed < 0.5 ? pulse.x * 0.85 + music.x * 0.45 - 0.30 : pulse.x * 0.12) + wave * 2.2;
 	ALBEDO = abs(plain.z) > 0.5 ? pow(c, vec3(1.35)) * id.y * 2.9 * tired * energy * live : vec3(0.02, 0.022, 0.028);
 	if (id.z > 0.5) { // a plain line of light
 		ALBEDO = tint * tint * id.y * 1.9 * energy * live;

@@ -4,6 +4,9 @@ extends "res://city/part.gd"
 const Layout = preload("res://city/layout.gd")
 var fireworks
 var rain
+var glitter              # drops that catch the light: the high notes
+var glitter_look
+var share = 1.0          # how much rain the graphics settings allow
 var puffs = []
 const Plan = preload("res://city/plan.gd")
 
@@ -31,8 +34,26 @@ func build():
 	rain.draw_pass_1 = drop
 	rain.visibility_aabb = AABB(Vector3(-40, -40, -50), Vector3(80, 50, 100))
 	add_child(rain)
+	var bright = BoxMesh.new()
+	bright.size = Vector3(0.014, 0.42, 0.014)
+	glitter_look = mat(Color(0.65, 0.92, 1.0, 0.0))
+	glitter_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glitter_look.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glitter_look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glitter_look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA   # drops right in front of your eyes would be huge
+	glitter_look.distance_fade_min_distance = 3.0
+	glitter_look.distance_fade_max_distance = 9.0
+	bright.material = glitter_look
+	glitter = GPUParticles3D.new()
+	glitter.amount = 420
+	glitter.lifetime = 1.1
+	glitter.preprocess = 1.5
+	glitter.process_material = pm
+	glitter.draw_pass_1 = bright
+	glitter.visibility_aabb = rain.visibility_aabb
+	add_child(glitter)
 	steam()
-	fireworks = flame(1.6, 260, 2.2, 180.0, 34.0, -9.0, [Color.WHITE, TEAL, Color(1, 0.2, 0.5, 0)])
+	fireworks = flame(1.6, 260, 2.2, 180.0, 34.0, -9.0, [Color(1.0, 0.55, 0.75), TEAL, Color(1, 0.2, 0.5, 0)])
 	fireworks.one_shot = true
 	fireworks.explosiveness = 1.0
 	add_child(fireworks)
@@ -86,9 +107,19 @@ func burst():
 		fireworks.global_position = c.global_position + Vector3(way.x, 0, way.z).normalized() * 150.0 + Vector3(0, randf_range(40, 70), 0)
 		fireworks.restart()
 
+# Calm parts: a light drizzle and thin steam. Big parts: heavy rain and thick, quick steam. Highs make the rain glitter
+func react(ear):
+	var big = lerpf(1.0, 0.30 + 0.70 * ear.energy, ear.awake)
+	rain.amount_ratio = share * big
+	glitter_look.albedo_color.a = ear.highs * ear.awake * 0.55
+	glitter.visible = ear.awake > 0.01
+	for puff in puffs:
+		puff.speed_scale = lerpf(1.0, 0.55 + ear.energy * 0.9 + ear.bass * 0.3, ear.awake)
+
 # Rain falls around the camera. Steam rises from the street nearby.
 func follow(eye):
 	rain.global_position = eye + Vector3(0, 9, 0)
+	glitter.global_position = rain.global_position
 	var b = Plan.block_at(eye)
 	for i in puffs.size():
 		var k = b + [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(0, -1)][i]

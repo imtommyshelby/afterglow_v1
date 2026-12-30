@@ -153,7 +153,7 @@ func apply():
 	city.lamps.most = max(q.lamps, 1) if is_on("lamps") else 0
 	city.world.walls.set_shader_parameter("rooms_deep", q.rooms)
 	city.traffic.most = q.cars
-	city.weather.rain.amount_ratio = q.rain
+	city.weather.share = q.rain
 	film.visible = is_on("film")
 
 func sharpen():

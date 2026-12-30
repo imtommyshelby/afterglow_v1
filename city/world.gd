@@ -328,9 +328,5 @@ func shop_near(p):
 				return s[1]
 	return -1
 
-func react(bass, soft, kick):
-	walls.set_shader_parameter("boost", 0.9 + soft * 0.45)
-	sign_look.set_shader_parameter("energy", 0.92 + bass * 0.22)
-	sign_look.set_shader_parameter("beat", kick)
-	screen_look.set_shader_parameter("energy", 0.85 + soft * 0.35)
-	screen_look.set_shader_parameter("beat", kick)
+func react(energy):
+	walls.set_shader_parameter("boost", 0.9 + energy * 0.35)

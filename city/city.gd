@@ -13,7 +13,10 @@ var residents = preload("res://city/residents.gd").new()
 var ground = preload("res://city/shade.gd").new()
 var lamps = preload("res://city/lamps.gd").new()
 var weather = preload("res://city/weather.gd").new()
-var soft = 0.0
+var beams = preload("res://city/beams.gd").new()
+var flow = 0.0           # time for cars and the dragon, which runs faster in the big parts of a song
+var wave = 9999.0        # metres that the light of the last drop has travelled
+var wave_from = Vector3.ZERO
 var own_shadows = func(): return []   # explorer.gd: you and the parked cars
 var songs = {}           # what memory.gd remembers, and which day it is
 var today = 0
@@ -23,7 +26,7 @@ func _ready():
 	residents.people = people
 	residents.tram = tram
 	residents.balcony = balcony
-	for part in [world, traffic, balcony, dragon, people, tram, residents, ground, lamps, weather]:
+	for part in [world, traffic, balcony, dragon, people, tram, residents, ground, lamps, weather, beams]:
 		add_child(part)
 		part.build()
 	world.map.looks.append_array(people.looks)
@@ -60,23 +63,41 @@ func song_started(key, day, high):
 	residents.settle(songs, today, key, high)
 	world.rebuild(residents.ruins(songs, today))
 
-func react(t, delta, bass, high, kick, burning, you, eye, ahead):
-	soft = lerpf(soft, high, 0.03)
+# A drop lands: a wave of light runs out through the city from where you are
+func drop(from):
+	wave = 0.0
+	wave_from = from
+
+# hush = 1 just before a drop: the whole city holds its breath
+func react(t, delta, ear, hush, burning, you, eye, ahead):
+	var push = 1.0 + (pace(ear) - 1.0) * (1.0 - hush)
+	flow += delta * push * (1.0 - hush * 0.75)
+	wave += delta * 130.0
+	var fresh = clampf(1.0 - wave / 800.0, 0.0, 1.0)
+	RenderingServer.global_shader_parameter_set("music", Vector4(ear.bass, ear.mids, ear.highs, ear.energy))
+	RenderingServer.global_shader_parameter_set("pulse", Vector4(ear.kick, wave, fresh, ear.awake))
+	RenderingServer.global_shader_parameter_set("music_at", Vector4(wave_from.x, wave_from.y, wave_from.z, fposmod(ear.clock, 64.0)))
 	world.follow(you)
-	world.react(bass, soft, kick)
+	world.react(ear.energy * ear.awake)
 	ground.begin()
-	traffic.react(t, you, eye, ground)
+	traffic.react(flow, you, eye, ground)
 	lamps.react(delta, you)
 	balcony.follow(eye)
-	balcony.react(bass, kick)
+	balcony.react(ear)
 	weather.follow(eye)
-	people.react(t, delta, bass, kick, you, ground, burning)
+	weather.react(ear)
+	beams.react(delta, ear, eye)
+	people.react(t, delta, ear, you, ground, burning)
 	tram.react(delta)
 	residents.react(t, delta, you, ground)
 	people.finish()
 	for spot in own_shadows.call():
 		ground.spot(spot[0], spot[1], spot[2], 0.9)
 	ground.end()
-	dragon.react(t, kick, burning, you, eye, ahead)
-	if burning and kick == 1.0:
+	dragon.react(flow, ear.kick * lerpf(1.0, 0.4 + 0.6 * ear.energy, ear.awake), burning, you, eye, ahead)
+	if burning and ear.beat:
 		burst()
+
+# How fast cars and the dragon move: slow in calm parts, quick in big ones
+func pace(ear):
+	return lerpf(1.0, 0.55 + 0.85 * ear.energy, ear.awake)

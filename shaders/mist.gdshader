@@ -1,4 +1,6 @@
 shader_type fog;
+global uniform vec4 music;
+global uniform vec4 pulse;
 // Mist over the whole city, lit by the neon light map
 uniform sampler2D light_map : filter_linear, repeat_disable, hint_default_black;
 uniform vec3 map_corner;
@@ -23,5 +25,7 @@ void fog() {
 	// Godot rounds this glow down in coarse steps (blue the coarsest), which would turn dim mist green.
 	// A little noise before the rounding averages out to the right color.
 	vec3 grain = fract(sin(vec3(dot(WORLD_POSITION, vec3(12.99, 78.23, 37.72)), dot(WORLD_POSITION, vec3(39.35, 11.14, 83.16)), dot(WORLD_POSITION, vec3(73.16, 52.24, 9.15))) + TIME * 7.0) * 43758.55);
-	EMISSION = c * strength + haze + grain * vec3(1.0 / 511.0, 1.0 / 511.0, 1.0 / 255.0) / DENSITY;
+	// The mist glows with the energy of the song
+	float big = mix(1.0, 0.45 + 0.95 * music.w, pulse.w);
+	EMISSION = c * strength * big + haze * mix(1.0, big, 0.75) + grain * vec3(1.0 / 511.0, 1.0 / 511.0, 1.0 / 255.0) / DENSITY;
 }

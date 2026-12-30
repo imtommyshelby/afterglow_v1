@@ -25,7 +25,8 @@ Status: setup and cleanup are done. In Look, the owner asked (December 2026) for
 `references/` (subfolders: scenes and buildings, characters, dragon). A first version of all of it is built: endless city,
 signs, dragon, eight characters, walking and flying. The owner approved it. Then the resident features were added: unique
 residents, arrivals, presents, fading and ruins. Then the owner asked for more realistic graphics and for graphics settings:
-built. Then for bolder characters, running and better movement: built, waiting for the owner's OK. Ask before starting phase 4.
+built. Then for bolder characters, running and better movement: built and approved. Phase 4 (Music) is built, tested only with songs made
+by a script, and waits for the owner to try real songs. Ask before starting phase 5.
 
 ### 1. Setup
 - Write this plan.
@@ -171,3 +172,13 @@ Done when: a stranger can download it, run it and play a song without help.
 - `city/part.gd` holds the tools they all share (colors, materials, shapes, lights, text).
 - Not tested yet: a real microphone, and party mode from a real phone.
 - `memory.gd` remembers songs. `party.gd` is party mode.
+- `ear.gd` listens to the music and is the only place that does: `bass`, `mids`, `highs`, `kick` (pulse on a beat), `beat`, `energy` (0 calm, 1 big),
+  `awake` (0 = no music), `clock` (counts beats), `drop`. It keeps pulses .35 s apart for the flashing limit. Do not add faster ones.
+- `city/city.gd` sends this to all shaders as the global values `music`, `pulse` and `music_at` (see `shaders/music.gdshaderinc`).
+  When `awake` is 0 everything must look as it does without music.
+- Who moves what: bass = signs, kerb lights, balcony strips, puddle rings. Mids = windows, as an equalizer. Highs = glitter in the rain and on the
+  big screens. Energy = brightness, color, mist, rain, steam, speed of cars, dragon and people, dancing, searchlights (`city/beams.gd`).
+  A drop = dragon fire, fireworks, and a wave of light that runs through the city.
+- A song's entry also keeps `heard` (how many seconds of it are known; drops after that are still learned) and `loudest`.
+- Do not change `env.fog_light_energy` every frame: Godot then redraws the sky's reflection, 1.6 ms. `main.gd` changes it in small steps.
+- Measure speed with a song playing, uncapped with `--disable-vsync`: balcony 12.3 ms, fire 12.7, crossing 15.1 and 16.4 while a drop's wave passes.

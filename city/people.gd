@@ -180,13 +180,13 @@ func pavement(b, along, inset):
 		s -= side[2]
 	return [q.position, Vector2(1, 0)]
 
-func react(t, delta, bass, kick, you, ground, burning = false):
+func react(t, delta, ear, you, ground, burning = false):
 	hurry = 5.0 if burning else maxf(hurry - delta, 0.0)
-	energy = lerpf(energy, bass, 1.0 - exp(-delta * 1.5))
-	groove += delta * (0.9 + energy * 1.3)
+	energy = ear.energy * ear.awake
+	groove = ear.clock   # so everybody dances on the beat
 	for l in looks:
 		l.set_shader_parameter("groove", groove)
-		l.set_shader_parameter("beat", kick)
+		l.set_shader_parameter("beat", ear.kick)
 		if l.next_pass:
 			l.next_pass.set_shader_parameter("groove", groove)
 	var here = Plan.block_at(you)
@@ -200,7 +200,7 @@ func react(t, delta, bass, kick, you, ground, burning = false):
 		var spot = pavement(w.block, w.along, w.in)
 		# People step around you
 		var near = Vector2(you.x, you.z).distance_to(spot[0])
-		var go = w.speed
+		var go = w.speed * lerpf(1.0, 0.78 + energy * 0.45, ear.awake)
 		if hurry > 0.0 and go > 0.0:
 			go = 3.6 + fmod(i * 0.37, 1.6)   # everybody who was walking runs for cover
 		if near < 1.1 and you.y < 3.0:

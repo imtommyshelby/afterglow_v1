@@ -152,8 +152,8 @@ func reflections(share):
 		mirror.public_disable_mirror()
 	working = share > 0.0
 
-func react(bass, kick):
-	strips.emission_energy_multiplier = 2.6 + bass * 0.9 + kick * 0.5
+func react(ear):
+	strips.emission_energy_multiplier = lerpf(2.6, 0.6 + ear.energy * 1.2 + ear.bass * 1.1 + ear.kick * 0.7, ear.awake)
 
 # Moves the mirror to the ground you are standing on
 func follow(p):

@@ -1,6 +1,7 @@
 shader_type spatial;
 // Wet asphalt, painted lines, pavements and puddles for the whole endless street grid, worked out from the position.
 #include "res://shaders/city.gdshaderinc"
+#include "res://shaders/music.gdshaderinc"
 uniform sampler2D reflection_texture : source_color, filter_linear, repeat_disable;
 uniform float mirror = 1.0;
 uniform sampler2D asphalt_map : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -56,7 +57,9 @@ void fragment() {
 			paint = max(max(zebra, stop), dash);
 			// A thin light set into the road along both kerbs of the avenues
 			float strip = band(abs(across) - wd + 0.55, 0.06, px) * step(8.0, wd) * beyond;
-			light = vec3(0.15, 0.9, 1.0) * strip * 2.6;
+			// With bass, lights run along the kerbs, two stretches for every beat
+			float run = pow(0.5 + 0.5 * cos((along / 24.0 - music_at.w * 0.5) * 6.28318), 3.0);
+			light = mix(vec3(0.15, 0.9, 1.0), vec3(0.75, 0.35, 1.0), run * music.x * pulse.w) * strip * mix(2.6, 0.7 + music.x * (0.8 + 5.0 * run), pulse.w);
 		} else if (w.x > 8.0 && w.y > 8.0) {
 			// The scramble crossing: stripes on both diagonals
 			for (float s = -1.0; s < 2.0; s += 2.0) {
@@ -93,7 +96,7 @@ void fragment() {
 	vec2 to = fract(at.xz * 1.6) - 0.5;
 	float ring_time = fract(TIME * 0.9 + seed);
 	float ring = sin((length(to) - ring_time * 0.5) * 60.0) * exp(-abs(length(to) - ring_time * 0.5) * 26.0) * (1.0 - ring_time) * step(0.45, seed) * smoothstep(0.03, 0.0, px * 0.3);
-	vec2 bend = (vec2(texture(noise_map, at.xz * 5.3).r, texture(noise_map, at.zx * 5.3 + 0.5).r) - 0.5) * mix(0.016, 0.004, puddle) + normalize(to + 0.001) * ring * 0.012 * puddle + lean * 0.020;
+	vec2 bend = (vec2(texture(noise_map, at.xz * 5.3).r, texture(noise_map, at.zx * 5.3 + 0.5).r) - 0.5) * mix(0.016, 0.004, puddle) + normalize(to + 0.001) * ring * (0.012 + 0.030 * music.x * pulse.w) * puddle + lean * 0.020;
 	float eye_far = length(VERTEX);
 	bend /= 1.0 + eye_far * 0.04;
 	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - at);
@@ -111,6 +114,7 @@ void fragment() {
 		// Lights stand out in wet ground, the dull haze between them hardly shows
 		seen *= smoothstep(0.0, 0.42, max(seen.r, max(seen.g, seen.b))) * 0.85 + 0.15;
 	}
+	light += drop_wave(at) * vec3(0.05, 0.42, 0.55) * (road ? 0.30 + 0.5 * puddle : 0.2);
 	ALBEDO = color;
 	ROUGHNESS = mix(rough * (0.6 + 0.6 * grit.b), 0.06, puddle);
 	SPECULAR = 0.5;

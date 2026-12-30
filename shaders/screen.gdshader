@@ -1,9 +1,8 @@
 shader_type spatial;
 render_mode unshaded;
+#include "res://shaders/music.gdshaderinc"
 // Giant LED screens. INSTANCE_CUSTOM: which picture, brightness. COLOR.r: 1 = a face drawn in lines of light on a tower
 uniform sampler2DArray art : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform float energy = 1.0;
-uniform float beat = 0.0;
 varying flat vec4 id;
 varying flat vec2 metres;
 varying flat float lines;
@@ -40,5 +39,10 @@ void fragment() {
 		c = mix(vec3(0.62, 0.06, 1.0), vec3(0.12, 0.30, 1.0), smoothstep(0.35, 0.8, UV.x)) * (grey * 2.4 + 0.10) * (0.25 + bars);
 		power = 2.4;
 	}
-	ALBEDO = c * power * id.y * energy * (1.0 + beat * 0.18);
+	// Highs glitter on the screens: small lights that swell and fade, each at its own moment
+	vec2 grid = UV * metres * 1.1;
+	vec3 luck = fract(sin(vec3(dot(floor(grid), vec2(12.99, 78.23)), dot(floor(grid), vec2(39.35, 11.14)), dot(floor(grid), vec2(73.16, 52.24))) + id.x) * 43758.55);
+	float spark = pow(max(sin(TIME * (1.5 + luck.x * 2.5) + luck.y * 6.28), 0.0), 12.0) * step(0.80, luck.z) * smoothstep(0.42, 0.05, length(fract(grid) - 0.5));
+	float energy = mix(0.85, 0.34 + 0.45 * music.w + 0.22 * music.z, pulse.w);
+	ALBEDO = c * power * id.y * energy * (1.0 + drop_wave(at) * 0.8) + mix(vec3(0.5, 0.9, 1.0), vec3(1.0, 0.6, 0.9), luck.x) * spark * music.z * music.z * pulse.w * 3.2 * id.y;
 }

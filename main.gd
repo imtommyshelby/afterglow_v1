@@ -3,6 +3,7 @@ extends Node3D
 var memory = preload("res://memory.gd").new()
 var party = preload("res://party.gd").new()
 var graphics = preload("res://graphics.gd").new()
+var ear = preload("res://ear.gd").new()
 var city = preload("res://city/city.gd").new()
 var cam
 var you
@@ -19,20 +20,14 @@ var doing        # what the graphics are doing now
 var ticks = {}
 var song
 var known = false
+var learned = 0.0  # seconds of this song that were heard on earlier plays
 var queue = []
 var analysers = []
-var gains = [1.0, 1.0, 1.0]
-var peaks = [0.5, 0.5, 0.5]
-var auto = true
 var source = 0
 const Layout = preload("res://city/layout.gd")
 var look = Layout.target()
 var t = 0.0
-var fast = 0.0
-var slow = 0.0
-var heard = 0.0
-var kick = 0.0
-var last_kick = 0.0
+var hush = 0.0   # 1 just before a drop we know
 var fire = 0.0
 var cool = 0.0
 
@@ -113,9 +108,9 @@ func build_ui():
 		s.step = 0.05
 		s.value = 1.0
 		s.custom_minimum_size.x = 220
-		s.value_changed.connect(func(v): gains[i] = v)
+		s.value_changed.connect(func(v): ear.gains[i] = v)
 		box.add_child(s)
-	tick("Auto sensitivity", func(on): auto = on, box).set_pressed_no_signal(true)
+	tick("Auto sensitivity", func(on): ear.auto = on, box).set_pressed_no_signal(true)
 	button("Save monthly postcard", postcard)
 	button("Start party mode", func(): hint.text = party.start())
 	hint = Label.new()
@@ -171,9 +166,7 @@ func button(text, action):
 
 func set_source(i):
 	source = i
-	heard = 0.0
-	fast = 0.0
-	slow = 0.0
+	ear.restart()
 	if i == 1:
 		player.stop()
 		song = null
@@ -215,7 +208,10 @@ func next_song():
 	var key = FileAccess.get_md5(path)
 	song = memory.song(key, path.get_file().get_basename())
 	song.last = memory.today()
-	known = not song.drops.is_empty()
+	# What was heard before is known. If you stopped halfway last time, it goes on learning from there
+	learned = song.get("heard", 1e6 if song.drops else 0.0)
+	known = learned > 20.0 or not song.drops.is_empty()
+	ear.restart(song.get("loudest", -80.0))
 	var month = memory.month()
 	song.plays[month] = song.plays.get(month, 0) + 1
 	city.song_started(key, memory.today(), not you.free or you.position.y > 60.0)
@@ -255,57 +251,52 @@ func _unhandled_input(event):
 		var full = get_window().mode == Window.MODE_FULLSCREEN
 		get_window().mode = Window.MODE_WINDOWED if full else Window.MODE_FULLSCREEN
 
+# Something big: the dragon breathes fire, and a wave of light runs through the city
 func breathe():
 	fire = 4.0
 	cool = 14.0
-
-func level(a, low, high):
-	var m = a.get_magnitude_for_frequency_range(low, high).length()
-	return clampf((linear_to_db(m) + 60.0) / 55.0, 0.0, 1.0)
+	city.drop(you.position if you.free else Layout.EYE)
+	cam.fov += 4.0
+	ear.energy = maxf(ear.energy, 0.8 * ear.awake)   # color and light come back at once
 
 func _process(delta):
 	t += delta
-	var a = analysers[source]
-	var v = [level(a, 20, 160), level(a, 300, 2000), level(a, 4000, 10000)]
-	var bass = v[0]
-	for i in 3:
-		peaks[i] = max(v[i], peaks[i] - delta * 0.03)
-		if auto:
-			v[i] = v[i] / max(peaks[i], 0.4)
-		v[i] = clampf(v[i] * gains[i], 0.0, 1.0)
-	fast = lerpf(fast, bass, 1.0 - exp(-delta * 3.0))
-	# Usual bass level: a plain average at first, so a steady intro is not mistaken for a drop
-	heard += delta
-	slow = lerpf(slow, bass, max(1.0 - exp(-delta * 0.2), delta / heard))
-	# At most about 3 pulses a second
-	if bass > fast * 1.08 and bass > 0.35 and t - last_kick > 0.34:
-		kick = 1.0
-		last_kick = t
-	kick = move_toward(kick, 0.0, delta * 3.0)
+	ear.listen(analysers[source], delta)
 	cool -= delta
 	fire = max(fire - delta, 0.0)
-	var drop = heard > 8.0 and cool <= 0.0 and fast > slow * 1.2 and fast > 0.45
-	var hush = false
+	var soon = false
 	if player.playing and song:
 		var now = player.get_playback_position()
 		var month = memory.month()
 		song.seconds[month] = song.seconds.get(month, 0.0) + delta
 		for d in song.drops:
 			if d > now and d - now < 2.0:
-				hush = true
-			if known and now >= d and now - d < 0.5 and fire <= 0.0:
+				soon = true
+			if d < learned and now >= d and now - d < 0.5 and fire <= 0.0:
 				breathe()
-		if not known and drop:
+		if ear.drop and now > learned:
 			breathe()
-			song.drops.append(now)
-	elif source == 1 and drop:
+			song.drops.append(now - ear.drop_age)
+		song.heard = max(song.get("heard", learned), now)
+		song.loudest = max(song.get("loudest", -80.0), ear.top_loud)
+	elif source == 1 and ear.drop:
 		breathe()
+	hush = move_toward(hush, 1.0 if soon else 0.0, delta * (0.8 if soon else 6.0))
 	var guest = party.poll()
 	if guest == "fire" and cool < 10.0:
 		breathe()
 	elif guest == "spark":
 		city.burst()
-	env.tonemap_exposure = lerpf(env.tonemap_exposure, 0.4 if hush else 1.0, 1.0 - exp(-delta * 2.0))
+	# Calm parts are darker, greyer and hazier, big parts bright and colorful
+	var big = ear.energy
+	var on = ear.awake
+	env.tonemap_exposure = lerpf(env.tonemap_exposure, lerpf(1.0, 0.72 + big * 0.40, on) * lerpf(1.0, 0.42, hush), 1.0 - exp(-delta * 2.5))
+	env.adjustment_saturation = lerpf(1.08, 0.66 + big * 0.60, on)
+	env.glow_intensity = lerpf(0.8, 0.55 + big * 0.45, on)
+	# Godot redraws the sky's reflection whenever the haze changes (1.6 ms), so only change it when you could see it
+	var haze = lerpf(1.0, 0.55 + big * 0.55, on)
+	if absf(haze - env.fog_light_energy) > 0.02:
+		env.fog_light_energy = haze
 	var want = Layout.EYE + Vector3(sin(t * 0.13) * 0.5, sin(t * 0.21) * 0.2, sin(t * 0.09) * 0.5)
 	var aim = Layout.target()
 	if fire > 0.0:
@@ -328,7 +319,7 @@ func _process(delta):
 		doing.text = graphics.words()
 		for key in ticks:
 			ticks[key].set_pressed_no_signal(graphics.is_on(key))
-	city.react(t, delta, v[0], v[2], kick, fire > 0.0, you.position if you.free else Layout.EYE, cam.position, -cam.global_basis.z)
+	city.react(t, delta, ear, hush, fire > 0.0, you.position if you.free else Layout.EYE, cam.position, -cam.global_basis.z)
 
 func _exit_tree():
 	mic.stop()

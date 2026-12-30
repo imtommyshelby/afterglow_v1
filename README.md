@@ -29,6 +29,19 @@ You start on the balcony. Click the picture, or press W, to take control.
 
 In a flying car: W and S to go, mouse to steer, Space up, Shift down.
 
+## What the music does
+
+| In the song | In the city |
+| --- | --- |
+| Bass and beat | Neon signs pump, lights run along the kerbs, puddles ripple |
+| Voices and melody | Windows light up floor by floor, like an equalizer |
+| Cymbals and other high sounds | The rain and the giant screens glitter |
+| Calm parts | The city turns dark and grey, with thin rain and slow cars |
+| Big parts | Bright colors, thick mist, fast traffic, searchlights, people dancing in time |
+| The drop | The dragon breathes fire, and a wave of light runs through the city |
+
+Pulses stay at three a second or fewer.
+
 ## Graphics settings
 
 Open "Graphics settings" in the panel. The normal setting is automatic: Afterglow looks at your computer and picks a quality that fits.
@@ -46,7 +59,7 @@ Open "Graphics settings" in the panel. The normal setting is automatic: Afterglo
 
 ## Good to know
 
-- Drop several songs to queue them. Afterglow learns where a song's drop is on first play and expects it next time.
+- Drop several songs to queue them. Afterglow learns where a song's drops are on first play. Next time the city goes dark for a moment just before them.
 - Drop a PNG, JPG or WEBP picture to show it on the giant screens.
 - The city never ends: new blocks appear as you travel, and the same place always looks the same.
 - Each song brings one resident, who arrives by train, lift or hologram. No two look the same, and each has a building with their name on it.
