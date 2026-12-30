@@ -10,6 +10,7 @@ var plan = Plan.new()
 var sectors = {}
 var streets = {}
 var waiting = {}
+var again = {}          # places that changed while they were being worked out
 var done = []
 var lock = Mutex.new()
 var walls
@@ -135,6 +136,8 @@ func make_sector(s, numbers):
 			var mesh = quad if key == "screen" else (box_mesh if key == "sign" else model(["shaft_notch", "shaft_chamfer", "shaft_slot", "shaft_step"][int(key[5])] if key != "shaft0" else "shaft_chamfer"))
 			node.add_child(many(mesh, screen_look if key == "screen" else (sign_look if key == "sign" else walls), numbers[key]))
 	node.set_meta("lamps", numbers.lamps)
+	if sectors.has(s):
+		sectors[s].queue_free()
 	sectors[s] = node
 
 func make_street(b, d):
@@ -167,18 +170,23 @@ func make_street(b, d):
 	node.add_child(body)
 	node.set_meta("lamps", d.lamps)
 	node.set_meta("shops", d.shops)
+	if streets.has(b):
+		streets[b].queue_free()
 	streets[b] = node
 
 # Runs on another thread
 func think(kind, at):
+	lock.lock()
+	var ruins = plan.ruins
+	lock.unlock()
 	var numbers
 	if kind == "street":
-		numbers = plan.street(at)
+		numbers = plan.street(at, ruins)
 	else:
 		numbers = null
 		for x in 4:
 			for z in 4:
-				var one = plan.skyline(at * 4 + Vector2i(x, z))
+				var one = plan.skyline(at * 4 + Vector2i(x, z), ruins)
 				if numbers == null:
 					numbers = one
 				else:
@@ -197,6 +205,24 @@ func ask(kind, at, now):
 		think(kind, at)
 	else:
 		WorkerThreadPool.add_task(think.bind(kind, at))
+
+# Buildings fell apart or were repaired: work out just those places again, and swap them in when ready
+func rebuild(ruins):
+	var before = plan.ruins
+	lock.lock()
+	plan.ruins = ruins
+	lock.unlock()
+	var changed = {}
+	for b in before.keys() + ruins.keys():
+		if before.get(b) != ruins.get(b):
+			if streets.has(b) or waiting.has(["street", b]):
+				changed[["street", b]] = true
+			changed[["sector", Vector2i(floori(b.x / 4.0), floori(b.y / 4.0))]] = true
+	for key in changed:
+		if waiting.has(key):
+			again[key] = true
+		elif key[0] == "street" or sectors.has(key[1]):
+			ask(key[0], key[1], false)
 
 # Called every frame with the place you are at. "now" builds everything at once (used when starting or jumping).
 func follow(p, now = false):
@@ -220,6 +246,9 @@ func follow(p, now = false):
 		if item == null:
 			break
 		waiting.erase([item[0], item[1]])
+		if again.erase([item[0], item[1]]):
+			ask(item[0], item[1], false)
+			continue
 		if item[0] == "street":
 			make_street(item[1], item[2])
 		else:

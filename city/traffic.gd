@@ -23,9 +23,9 @@ func react(t, p):
 		var c = cars[i]
 		var axis = 1 if c.across else 0
 		var k = snappedi(here[axis], 3) + c.road
-		var lane = c.lane
+		var lane = -c.lane if c.across else c.lane  # Japan drives on the left
 		if not Plan.avenue(k):
-			lane = c.way * 2.6
+			lane = c.way * (-2.6 if c.across else 2.6)
 		var side = Plan.line(k, axis) + lane
 		var middle = p.x if c.across else p.z
 		var along = middle + fposmod(c.start + t * c.speed * c.way - middle, REACH * 2.0) - REACH

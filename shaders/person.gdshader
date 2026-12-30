@@ -3,27 +3,45 @@ render_mode unshaded;
 // Anime shading: flat color, one hard shadow, colored light on both edges
 #include "res://shaders/city.gdshaderinc"
 #include "res://shaders/people.gdshaderinc"
+#include "res://shaders/wardrobe.gdshaderinc"
 uniform sampler2D faces : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform vec3 left_light : source_color = vec3(1.0, 0.25, 0.62);
-uniform vec3 right_light : source_color = vec3(0.20, 0.85, 1.0);
-uniform float seen = 1.0;   // 0 to 1: arriving residents are drawn in from the feet up
+const vec3 LEFT[3] = vec3[3](vec3(1.0, 0.05, 0.34), vec3(0.27, 0.07, 1.0), vec3(1.0, 0.20, 0.06));
+const vec3 RIGHT[2] = vec3[2](vec3(0.03, 0.70, 1.0), vec3(1.0, 0.52, 0.05));
 varying vec3 at;
 varying vec3 facing;
 varying vec3 local;
 varying flat vec4 id;
+varying flat vec4 state;
+varying vec4 paint;
 void vertex() {
 	id = INSTANCE_CUSTOM;
+	state = wears(id.w, 7);
+	paint = dye(COLOR, UV, id.w);
+	if (abs(UV2.x - 5.0) < 0.1 && wears(id.w, 6).a > 0.5 && dot(NORMAL.xz, VERTEX.xz) > 0.0) {
+		paint.rgb = wears(id.w, 2).rgb; // the lining only shows on the inside of a coat
+	}
 	local = NORMAL;
 	VERTEX = move(VERTEX, UV2, INSTANCE_CUSTOM, TIME);
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
 void fragment() {
-	vec3 base = COLOR.rgb;
+	float seen = state.a > 0.5 ? state.r : 1.0; // arriving residents are drawn in from the feet up
+	float fade = state.a > 0.5 ? state.g : 0.0;
+	if (worn_away(FRAGCOORD.xy, fade)) {
+		discard;
+	}
+	vec3 left_light = LEFT[int(mod(id.w, 3.0))];
+	vec3 right_light = RIGHT[int(mod(id.w * 0.5, 2.0))];
+	vec3 base = paint.rgb;
 	bool hair = UV.x > 1.5;
 	if (UV.x >= 0.0 && UV.x <= 1.0 && local.z > 0.05) {
-		vec4 paint = texture(faces, UV);
-		base = mix(base, paint.rgb, paint.a);
+		vec4 face = texture(faces, UV);
+		vec4 skin = wears(id.w, 6);
+		if (skin.a > 0.5) { // shade the cheeks and lips to match, leave the eyes alone
+			face.rgb *= mix(skin.rgb / was_skin, vec3(1.0), smoothstep(0.10, 0.32, distance(face.rgb, was_skin)) * step(0.25, face.g + face.b));
+		}
+		base = mix(base, face.rgb, face.a);
 	}
 	vec3 n = normalize(facing);
 	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - at);
@@ -50,8 +68,9 @@ void fragment() {
 	vec3 rims = v.x < 0.0 ? left_light : right_light;
 	color += rims * rim * (0.40 + base * 0.7) * (0.55 + 0.45 * beat);
 	if (COLOR.a < 0.5) {
-		color = COLOR.rgb * (1.9 + beat * 1.2);
+		color = paint.rgb * (1.9 + beat * 1.2) * (1.0 - fade * 0.8);
 	}
+	color = mix(color, vec3(0.10, 0.17, 0.24) * (0.35 + dot(color, vec3(0.6))), fade * 0.8);
 	// Arriving: a line of light climbs up the body
 	float top = seen * 2.3;
 	if (at.y - MODEL_MATRIX[3].y > top) {

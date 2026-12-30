@@ -200,5 +200,59 @@ p.box((0,0,11.3),(2.2,12.5,1.0),(.085,.09,.1),bevel=.12); p.box((0,0,5.4),(1.7,2
 for x in (-14,-4,6,16): p.box((x,0,11.7),(1.4,.3,.08),WHITE,True)
 p.done()
 
+# Street train: two cars, 28 metres long, doors on the pavement side (+y is away from the camera, so -z in the game)
+CREAM, INK = (.42, .40, .36), (.02, .022, .03)
+p = Part("tram")
+for c in (-7.1, 7.1):
+    p.box((c,0,1.75),(13.6,2.4,2.5),(.05,.075,.16),bevel=.22); p.box((c,0,.62),(13.2,2.2,.7),INK); p.box((c,0,3.12),(12.6,1.9,.36),STEEL,bevel=.1); p.box((c,0,3.4),(4.2,1.4,.3),DARK,bevel=.05)
+    for s in (-1,1):
+        p.box((c,s*1.205,1.12),(13.0,.03,.10),(.34,.10,.02),True); p.box((c,s*1.205,.98),(13.0,.03,.05),(.03,.20,.26),True); p.box((c,s*1.2,2.05),(12.6,.05,1.02),INK)
+        for k in range(8):
+            x = c-5.6+k*1.6; p.box((x,s*1.225,2.05),(1.36,.03,.86),(.075,.050,.028),True); p.box((x,s*1.232,2.40),(1.36,.03,.07),(.42,.36,.26),True); p.box((x,s*1.232,1.72),(1.36,.03,.20),(.05,.012,.014),True); p.box((x+.1,s*1.234,2.08),(.035,.03,.8),(.16,.13,.09),True)
+            for q in (-.45,-.15,.35): p.box((x+q,s*1.236,2.24),(.05,.02,.09),(.03,.028,.03))
+            if (k*7+int(c)) % 3: p.box((x+random.uniform(-.35,.35),s*1.238,1.86),(.30,.02,.46),(.05,.04,.045)); 
+        for k in (-3.2, 3.2):
+            p.box((c+k,s*1.235,1.62),(1.5,.04,2.02),CREAM); p.box((c+k,s*1.26,1.95),(1.2,.02,1.1),(.17,.125,.075),True); p.box((c+k,s*1.27,1.62),(.03,.02,2.0),INK)
+    for w in (-4.4,-3.2,3.2,4.4):
+        for s in (-1,1): p.tube((c+w,s*.62,.36),(c+w,s*.78,.36),.36,DARK,seg=12)
+p.box((0,0,1.75),(.7,2.0,2.3),DARK)
+for e in (-1,1):
+    p.box((e*13.92,0,2.15),(.06,1.95,1.05),INK); p.box((e*13.94,0,2.88),(.06,1.3,.26),(.40,.20,.04),True)
+    for s in (-1,1): p.box((e*13.93,s*.8,1.05),(.06,.34,.18),WHITE if e < 0 else RED,True)
+for x in (-9,9): p.tube((x-.9,0,3.5),(x,0,4.6),.04,STEEL,seg=5); p.tube((x,-.8,4.6),(x,.8,4.6),.05,STEEL,seg=5)
+p.done()
+# Rails, 40 metres
+p = Part("rails"); p.box((0,0,.012),(40,2.3,.02),(.012,.013,.016))
+for s in (-1,1): p.box((0,s*.70,.03),(40,.07,.05),(.16,.165,.18))
+p.done()
+# A stop: glass roof, bench, lit board
+p = Part("stop"); p.box((0,0,2.75),(5.2,1.5,.10),(.06,.065,.075),bevel=.03); p.box((0,-.72,2.68),(5.2,.05,.05),CYAN,True)
+for x in (-2.4,2.4): p.box((x,.55,1.38),(.10,.10,2.75),STEEL)
+p.box((0,.62,1.5),(4.6,.04,1.7),(.05,.09,.11)); p.box((-.4,.25,.48),(3.0,.42,.07),(.16,.09,.05)); p.box((-1.5,.25,.24),(.08,.36,.46),STEEL); p.box((.7,.25,.24),(.08,.36,.46),STEEL)
+p.box((1.85,.56,1.5),(.75,.06,1.3),(.10,.15,.19),True); p.done()
+# What time does to a forgotten building: a broken top (12 x 12 like the roofs), and a heap at the door
+GREY, GREEN = (.12,.118,.11), (.035,.085,.030)
+p = Part("ruin_top"); p.box((0,0,.05),(11.6,11.6,.3),(.07,.068,.064))
+for side in range(4):
+    for k in range(9):
+        a = -5.4+k*1.35; h = max(.4, random.uniform(.2,4.6)*(1.0 if k % 4 else 1.5)); q = {0:(a,-5.8),1:(a,5.8),2:(-5.8,a),3:(5.8,a)}[side]; s = (1.3,.35,h) if side < 2 else (.35,1.3,h)
+        p.box((q[0],q[1],h/2),s,GREY,rot=Matrix.Rotation(random.uniform(-.05,.05),3,"X" if side < 2 else "Y"))
+        for j in range(2): x = (q[0]+random.uniform(-.4,.4),q[1]+random.uniform(-.1,.1)); p.tube((*x,h-.1),(x[0]+random.uniform(-.3,.3),x[1]+random.uniform(-.3,.3),h+random.uniform(.5,1.5)),.03,RUST,seg=4)
+for k in range(5): a = random.uniform(-4,4); p.box((a,random.uniform(-3,3),random.uniform(.6,1.6)),(random.uniform(4,8),.3,.4),RUST,rot=Matrix.Rotation(random.uniform(-.5,.5),3,"Y") @ Matrix.Rotation(random.uniform(0,3),3,"Z"))
+def tuft(x, y, z, r):
+    for j in range(9): a = random.uniform(0,6.3); p.tube((x,y,z),(x+math.cos(a)*r*random.uniform(.3,1),y+math.sin(a)*r*random.uniform(.3,1),z+r*random.uniform(.5,1.4)),.09*r+.02,(GREEN[0]*random.uniform(.6,1.6),GREEN[1]*random.uniform(.6,1.6),GREEN[2]),seg=4,r2=0)
+for k in range(12): tuft(random.uniform(-5.5,5.5), random.choice((-5.7,5.7,random.uniform(-5,5))), random.uniform(.2,1.6), random.uniform(.6,1.5))
+p.done()
+p = Part("rubble")
+for k in range(46):
+    r = random.random()**.7; a = random.uniform(0,math.pi); s = random.uniform(.18,.75)*(1.25-r); p.box((math.cos(a)*r*2.6,-abs(math.sin(a))*r*1.5,max(.05,(.75-r*.8)*random.uniform(.2,1))),(s*random.uniform(.8,1.9),s,s*random.uniform(.3,.9)),(GREY[0]*random.uniform(.7,1.5),)*3,rot=Matrix.Rotation(random.uniform(-.7,.7),3,"X") @ Matrix.Rotation(random.uniform(0,3),3,"Z"))
+for k in range(5): tuft(random.uniform(-2.3,2.3),random.uniform(-1.3,0),random.uniform(0,.3),random.uniform(.25,.55))
+for k in range(4): p.tube((random.uniform(-2,2),random.uniform(-1,0),.1),(random.uniform(-2,2),random.uniform(-1.2,0),random.uniform(.8,1.5)),.025,RUST,seg=4)
+p.done()
+# A resident's little companion, 30 cm wide
+p = Part("drone"); p.box((0,0,0),(.17,.17,.14),(.32,.33,.36),bevel=.045); p.box((0,-.087,.005),(.11,.02,.055),CYAN,True)
+for s in (-1,1): p.box((s*.13,.01,.02),(.10,.03,.02),DARK); p.tube((s*.19,.01,.0),(s*.19,.01,.045),.055,DARK,seg=10); p.tube((s*.19,.01,-.008),(s*.19,.01,.0),.045,CYAN,True,seg=10)
+p.tube((.04,.03,.07),(.05,.05,.17),.006,STEEL,seg=4); p.box((.05,.05,.175),(.02,.02,.02),AMBER,True); p.done()
+
 bpy.ops.export_scene.gltf(filepath=sys.argv[-1], export_format="GLB", export_vertex_color="NAME", export_vertex_color_name="Col", export_all_vertex_colors=False, export_yup=True, export_apply=False)
 print("PARTS", [(o.name, len(o.data.polygons)) for o in bpy.data.objects])

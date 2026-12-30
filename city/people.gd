@@ -1,46 +1,83 @@
-# Everybody in the city: passers-by, the residents your songs bring, and your own body.
-# Eight characters are sculpted by tools/people.py; shaders/people.gdshaderinc makes them walk, stand and dance.
+# Everybody's body: the passers-by, you, and the residents (city/residents.gd decides who those are).
+# Eight characters are sculpted by tools/people.py. Any head fits any body of the same build, and every color can be
+# swapped, so people are mixed from parts. shaders/people.gdshaderinc makes them walk, stand and dance.
 extends "res://city/part.gd"
 
 const Plan = preload("res://city/plan.gd")
 const NAMES = ["REI", "AYA", "KAITO", "SEN", "MIO", "GORO", "YUKI", "JUN"]
+const WOMEN = [0, 1, 4, 6]
+const MEN = [2, 3, 5, 7]
+const HAIR = [["dfe9ff", "8fa0dd"], ["ff8fb4", "ff8fb4"], ["ff7a2a", "ffd21f"], ["9fdcff", "ffffff"], ["2a2f55", "7a4aff"], ["e9e2c8", "ffb0c8"], ["8ff0e8", "3a7bff"], ["1c1c26", "1c1c26"], ["1c1c26", "ff2a5f"], ["8a2438", "ff5a4a"],
+	["5b3a2a", "a8683a"], ["f4d27a", "fff2c0"], ["b99cff", "ff9ae0"], ["2f7a58", "9dffb0"], ["f7f7fb", "ff4f8a"], ["24304a", "3ad8ff"], ["c65a2a", "ffb46a"], ["6a6f80", "d5dbe8"]]
+const COAT = [["f3f4fb", "8b90b8"], ["23263a", "0f101c"], ["f2c81a", "8d5a10"], ["1c2a3c", "0b111c"], ["d83a4a", "6e1230"], ["e6dfd2", "8f8578"], ["7a3aff", "2f1478"], ["2a4a3a", "10201a"], ["ff7a3a", "5a1f10"], ["2f6bd8", "101f52"],
+	["ff9ac2", "7a2a56"], ["6b4a34", "2a1a12"], ["3fb8a8", "0f4a48"], ["15151c", "8a1230"], ["b8c24a", "3a4014"], ["5a5f70", "22242e"]]
+const TRIM = ["ff2a4f", "2f9bff", "d8ff2a", "ffd24a", "4affea", "ffb02a", "ff4ae0", "7dff6a", "ff6a2a", "b08aff"]
+const TROUSERS = ["2b2d40", "1a1b22", "4a4e5e", "3a2c28", "1c2c48", "5c5648"]
+const SKIN = ["ffe9e2", "f6d0b8", "e6b592", "c98f6a", "9a6545", "704832"]
 const STRIDE = 2.15
 const CROWD = 64
-var meshes = []
+const YOU = 64           # wardrobe rows: 0 to 63 passers-by, 64 to 71 you, 72 to 127 residents
+const TALL = [1.66, 1.70, 1.80, 1.83, 1.68, 1.84, 1.69, 1.78]
+var parts = []           # parts[head or body][which character][near or far] = mesh
+var part_looks = [[], []]
 var looks = []
 var walkers = []
-var far_meshes = []
-var drawn = []          # two groups of copies per character: close by, and far away in less detail
-var residents = []
+var drawn = [[], []]     # the crowd's copies, in the same order as parts
+var rows = Image.create(8, 128, false, Image.FORMAT_RGBAF)
+var wardrobe
+var changed = false
 var groove = 0.0
 var energy = 0.0
-var town = Node3D.new()
-var light               # the light map, so people made later are lit too
 
 func build():
+	wardrobe = ImageTexture.create_from_image(rows)
+	var made = JSON.parse_string(FileAccess.get_file_as_string("res://art/people/cast.json"))
 	var scene = load("res://art/people/people.glb").instantiate()
-	for n in NAMES:
-		meshes.append(scene.find_child(n.to_lower(), true, false).mesh)
-		far_meshes.append(scene.find_child(n.to_lower() + "_light", true, false).mesh)
+	for p in 2:
+		parts.append([])
+		for i in 8:
+			var n = NAMES[i].to_lower() + ["_head", "_body"][p]
+			parts[p].append([scene.find_child(n, true, false).mesh, scene.find_child(n + "_light", true, false).mesh])
+			var m = shade("person", {"faces": load("res://art/people/faces.png"), "wardrobe": wardrobe})
+			for key in ["hair", "coat", "coat2", "dark", "trim", "skin"]:
+				m.set_shader_parameter("was_" + key, Vector3(made[i][key][0], made[i][key][1], made[i][key][2]))
+			m.next_pass = shade("person_line", {"wardrobe": wardrobe})
+			part_looks[p].append(m)
+			looks.append(m)
+			drawn[p].append([])
+			for far in 2:
+				var group = many(parts[p][i][far], CROWD, m)
+				group.custom_aabb = AABB(Vector3(-1e5, -100, -1e5), Vector3(2e5, 900, 2e5))
+				group.layers = 1 << 18  # not drawn in the wet floor mirror
+				add_child(group)
+				drawn[p][i].append(group.multimesh)
 	scene.free()
-	for i in 8:
-		looks.append(look([Color(1.0, 0.25, 0.62), Color(0.55, 0.3, 1.0)][i % 2], [Color(0.2, 0.85, 1.0), Color(1.0, 0.75, 0.25)][int(i / 3.0) % 2]))
-		for mesh in [meshes[i], far_meshes[i]]:
-			var group = many(mesh, CROWD / 8, looks[i])
-			group.custom_aabb = AABB(Vector3(-1e5, -100, -1e5), Vector3(2e5, 900, 2e5))
-			group.layers = 1 << 18  # not drawn in the wet floor mirror
-			add_child(group)
-			drawn.append(group.multimesh)
+	var dice = RandomNumberGenerator.new()
+	dice.seed = 11
 	for i in CROWD:
-		walkers.append({"block": null, "along": randf() * 1000.0, "way": [1.0, -1.0].pick_random(), "speed": randf_range(1.05, 1.7) if randf() < 0.75 else 0.0, "in": randf_range(1.3, 2.7), "step": randf() * 6.0, "turn": 0.0})
-	add_child(town)
+		var kind = WOMEN if i % 2 else MEN
+		dress(i, outfit(dice))
+		walkers.append({"head": kind[int(i / 2.0) % 4], "body": kind[int(i / 8.0) % 4], "size": dice.randf_range(0.95, 1.05),
+			"block": null, "along": randf() * 1000.0, "way": [1.0, -1.0].pick_random(), "speed": randf_range(1.05, 1.7) if randf() < 0.75 else 0.0, "in": randf_range(1.3, 2.7), "step": randf() * 6.0, "turn": 0.0})
 
-func look(left, right):
-	var m = shade("person", {"faces": load("res://art/people/faces.png"), "left_light": left, "right_light": right})
-	m.next_pass = shade("person_line")
-	if light:
-		light.join(m)
-	return m
+# A random set of colors. The numbers point into the lists above, so they are easy to save
+func outfit(dice):
+	return {"hair": dice.randi() % HAIR.size(), "coat": dice.randi() % COAT.size(), "trim": dice.randi() % TRIM.size(), "trousers": dice.randi() % TROUSERS.size(), "skin": dice.randi() % SKIN.size()}
+
+func dress(row, o, gold = false):
+	var c = [HAIR[o.hair][0], HAIR[o.hair][1], COAT[o.coat][0], COAT[o.coat][1], TROUSERS[o.trousers], "ffc83a" if gold else TRIM[o.trim], SKIN[o.skin]]
+	for i in 7:
+		var paint = Color(c[i]).srgb_to_linear()
+		paint.a = 1.0
+		rows.set_pixel(i, row, paint)
+	changed = true
+
+# How far somebody has arrived (0 to 1) and how faded they are (0 to 1)
+func presence(row, seen, fade):
+	var state = Color(seen, fade, 0, 1)
+	if rows.get_pixel(7, row) != state:
+		rows.set_pixel(7, row, state)
+		changed = true
 
 func many(mesh, count, material):
 	var mm = MultiMesh.new()
@@ -55,12 +92,29 @@ func many(mesh, count, material):
 	return node
 
 # One person on their own, for you and for the residents
-func single(who):
-	var node = many(meshes[who], 1, look(PINK, TEAL))
-	node.multimesh.set_instance_transform(0, Transform3D())
-	node.multimesh.set_instance_custom_data(0, Color(0, 0, 0, who))
-	node.custom_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3, 3, 3))
+func single(row, head, body):
+	var node = Node3D.new()
+	for p in 2:
+		var i = [head, body][p]
+		var one = many(parts[p][i][0], 1, part_looks[p][i])
+		one.multimesh.set_instance_transform(0, Transform3D(Basis().scaled(Vector3.ONE * (TALL[body] / TALL[head] if p == 0 else 1.0)), Vector3.ZERO))
+		one.custom_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3, 3, 3))
+		node.add_child(one)
+	node.set_meta("who", [head, body])
+	pose(node, row, 0.0, 0.0, 0.0)
 	return node
+
+func pose(node, row, step, go, dance):
+	for p in 2:
+		node.get_child(p).multimesh.set_instance_custom_data(0, Color(step, go, dance, row + 0.3))
+
+# Swaps between the detailed model, and a light one that the wet floor mirror leaves out
+func detail(node, near):
+	if node.get_meta("near", true) != near:
+		node.set_meta("near", near)
+		for p in 2:
+			node.get_child(p).multimesh.mesh = parts[p][node.get_meta("who")[p]][0 if near else 1]
+			node.get_child(p).layers = 1 if near else 1 << 18
 
 # Where you are after walking "along" metres around a block's pavement: [place, direction]
 func pavement(b, along, inset):
@@ -72,50 +126,20 @@ func pavement(b, along, inset):
 		s -= side[2]
 	return [q.position, Vector2(1, 0)]
 
-# Each remembered song is one resident, waiting in front of the balcony tower. New ones arrive in a line of light.
-func settle(songs):
-	var known = {}
-	for r in residents:
-		known[r.key] = r
-	var list = []
-	for key in songs:
-		var plays = 0
-		for month in songs[key].plays:
-			plays += int(songs[key].plays[month])
-		list.append([plays, key])
-	list.sort_custom(func(a, b): return a[0] > b[0])
-	list = list.slice(0, 14)
-	for i in list.size():
-		var song = songs[list[i][1]]
-		var plays = list[i][0]
-		var r = known.get(list[i][1])
-		if not r:
-			var who = absi(String(list[i][1]).hash()) % 8
-			r = {"key": list[i][1], "who": who, "seen": 0.0 if not residents.is_empty() or list.size() == 1 else 1.0, "node": Node3D.new(), "body": single(who)}
-			r.node.add_child(r.body)
-			town.add_child(r.node)
-			var tag = words("", Vector3(0, 2.12, 0), TEAL, 0.13, r.node)
-			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			tag.outline_size = 12
-			tag.outline_modulate = Color(0, 0, 0, 0.6)
-			tag.visibility_range_end = 22.0
-			r.tag = tag
-			residents.append(r)
-			var spot = residents.size() - 1
-			r.node.position = Vector3(-6.0 + spot * 2.1, 0.12, -15.0 - (spot % 2) * 1.3)
-			r.node.rotation.y = PI + sin(spot * 2.4) * 0.7
-		r.tag.text = "%s\n♪ %s" % [NAMES[r.who], song.title]
-		r.tag.modulate = AMBER.lightened(0.3) if plays >= 10 else TEAL.lightened(0.3)
-		r.line = "%s: \"%s\" brought me here. You have played it %d time%s." % [NAMES[r.who], song.title, plays, "" if plays == 1 else "s"]
-
 func react(t, delta, bass, kick, you):
 	energy = lerpf(energy, bass, 1.0 - exp(-delta * 1.5))
 	groove += delta * (0.9 + energy * 1.3)
 	for l in looks:
-		pulse(l, kick)
+		l.set_shader_parameter("groove", groove)
+		l.set_shader_parameter("beat", kick)
+		if l.next_pass:
+			l.next_pass.set_shader_parameter("groove", groove)
+	if changed:
+		wardrobe.update(rows)
+		changed = false
 	var here = Plan.block_at(you)
 	var count = []
-	count.resize(16)
+	count.resize(32)
 	count.fill(0)
 	for i in CROWD:
 		var w = walkers[i]
@@ -131,22 +155,17 @@ func react(t, delta, bass, kick, you):
 		w.step += go * STRIDE * delta
 		var face = spot[1] * w.way if w.speed > 0.0 else Vector2(spot[1].y, -spot[1].x)
 		w.turn = lerp_angle(w.turn, atan2(face.x, face.y), 1.0 - exp(-delta * 6.0))
-		var who = (i % 8) * 2 + (0 if near < 11.0 and you.y < 60.0 else 1)
-		drawn[who].set_instance_transform(count[who], Transform3D(Basis(Vector3.UP, w.turn), Vector3(spot[0].x, 0.12, spot[0].y)))
-		drawn[who].set_instance_custom_data(count[who], Color(w.step, clampf(go * 0.27, 0.0, 1.0), clampf(energy * 1.6 - 0.35, 0.0, 1.0) if w.speed == 0.0 else 0.0, i))
-		count[who] += 1
-	for k in 16:
-		drawn[k].visible_instance_count = count[k]
-	town.visible = you.distance_to(Vector3(8, 0, -15)) < 130.0
-	for r in residents:
-		r.seen = min(r.seen + delta * 0.4, 1.0)
-		var m = r.body.material_override
-		pulse(m, kick)
-		m.set_shader_parameter("seen", r.seen)
-		m.next_pass.set_shader_parameter("seen", r.seen)
-		r.body.multimesh.set_instance_custom_data(0, Color(0, 0, clampf(energy * 1.6 - 0.25, 0.0, 1.0), r.who + 0.3))
-
-func pulse(material, kick):
-	for m in [material, material.next_pass]:
-		m.set_shader_parameter("groove", groove)
-	material.set_shader_parameter("beat", kick)
+		var far = 0 if near < 11.0 and you.y < 60.0 else 1
+		var how = Color(w.step, clampf(go * 0.27, 0.0, 1.0), clampf(energy * 1.6 - 0.35, 0.0, 1.0) if w.speed == 0.0 else 0.0, i + 0.3)
+		for p in 2:
+			var kind = [w.head, w.body][p]
+			var size = w.size * (TALL[w.body] / TALL[w.head] if p == 0 else 1.0)
+			var group = drawn[p][kind][far]
+			var slot = p * 16 + kind * 2 + far
+			group.set_instance_transform(count[slot], Transform3D(Basis(Vector3.UP, w.turn).scaled(Vector3.ONE * size), Vector3(spot[0].x, 0.12, spot[0].y)))
+			group.set_instance_custom_data(count[slot], how)
+			count[slot] += 1
+	for p in 2:
+		for i in 8:
+			for far in 2:
+				drawn[p][i][far].visible_instance_count = count[p * 16 + i * 2 + far]

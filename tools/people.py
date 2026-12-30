@@ -1,6 +1,6 @@
 # Sculpts our original adult characters, the same eight as on the billboards. Everything is made by this script.
-# Run: python3 tools/people.py <folder for .npz> [names...]    then tools/blender/pack.py   ("faces" paints art/people/faces.png)
-import sys, os, math, numpy as np, cv2
+# Run: python3 tools/people.py <folder for .npz> [names...]    then tools/blender/pack.py   ("faces" paints art/people/faces.png, "cast" writes art/people/cast.json)
+import sys, os, math, json, numpy as np, cv2
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__)); from shapes import *; from portraits import CAST, Paint, features, rgb, H, W, S
 NAMES = list(CAST)
@@ -16,6 +16,12 @@ def faces(path):
         cut = p.c[(440 - 128) * S:(440 + 192) * S, (384 - 128) * S:(384 + 128) * S]; cut = cv2.resize(cut, (512, 512), interpolation=cv2.INTER_AREA); a = np.clip(np.abs(cut - sk).max(-1) * 9, 0, 1)
         sheet[i // 4 * 512:i // 4 * 512 + 512, i % 4 * 512:i % 4 * 512 + 512] = np.dstack([cut, a])
     Image.fromarray((np.clip(sheet, 0, 1) * 255).astype(np.uint8)).save(path, optimize=True); print("faces")
+
+# The colors each character was made with, so the game can swap them for others
+def cast(path):
+    num = lambda h: [round(float(x), 5) for x in col(h)[:3]]
+    one = lambda n, c: dict(male=c.get("male", False), tall=LOOK[n]["tall"], hair=num(c["hair"][0]), coat=num(c["coat"][0]), coat2=num(c["coat"][1]), dark=num("2b2d40"), trim=num(c["trim"]), skin=num(c["skin"][0]))
+    json.dump([one(n, CAST[n]) for n in NAMES], open(path, "w"), indent=1); print("cast")
 
 def person(n, out):
     c, lk = CAST[n], LOOK[n]; male = c.get("male", False); M = Model(); r = np.random.default_rng(c["seed"]); skin, trim = col(c["skin"][0]), col(c["trim"], 1, True)
@@ -129,4 +135,4 @@ def person(n, out):
     for p in M.p: p["v"] = p["v"] * size
     M.save(f"{out}/{n}.npz"); print(n, sum(len(p["f"]) * p["keep"] for p in M.p), flush=True)
 if __name__ == "__main__":
-    for n in sys.argv[2:] or NAMES: faces(sys.argv[1]) if n == "faces" else person(n, sys.argv[1])
+    for n in sys.argv[2:] or NAMES: {"faces": faces, "cast": cast}[n](sys.argv[1]) if n in ("faces", "cast") else person(n, sys.argv[1])

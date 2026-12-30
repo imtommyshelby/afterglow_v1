@@ -5,6 +5,7 @@ extends RefCounted
 const PITCH = 80.0          # distance between road centres
 const OFF = Vector2(-22.0, -31.0)  # puts the balcony tower on the corner of the big crossing
 const HOME = Vector2i(0, 0)
+const RAIL_Z = -19.45       # the street train runs here
 const SHOP_W = 5.2
 const SHOP_H = 4.0
 # The light each shop throws on the street, in the order of art/shops.png
@@ -16,6 +17,7 @@ const FACES = [Vector2i(1, -3), Vector2i(-4, -8), Vector2i(5, -3), Vector2i(-5, 
 # The light each portrait throws, in the order of world.gd's FACES
 const FACE_LIGHT = [Color(1, .4, .7), Color(.2, .6, 1), Color(1, .6, .3), Color(.3, .5, 1), Color(.2, 1, .8), Color(1, .3, .25), Color(.65, .35, 1), Color(1, .6, .2)]
 var colors = []
+var ruins = {}              # block: {which building: 0 to 1}. Always replaced as a whole, never changed in place
 
 static func avenue(k): return posmod(k, 3) == 0
 static func half(k): return 13.0 if posmod(k, 3) == 0 else 6.0
@@ -108,6 +110,41 @@ static func buildings(b):
 			at += w
 	return list
 
+# The buildings of a block as they stand today: forgotten ones have lost their top
+static func standing(b, ruins):
+	var list = buildings(b)
+	var worn = ruins.get(b, {})
+	for i in worn:
+		if i < list.size():
+			var h = list[i]
+			h.worn = worn[i]
+			h.high -= (h.high - h.low) * 0.35 * smoothstep(0.35, 1.0, h.worn)
+	return list
+
+# Buildings that can belong to a resident, nearest the balcony tower first
+static func homes():
+	var list = []
+	for b in [Vector2i(0, -1), Vector2i(-1, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(1, -1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(1, 1), Vector2i(-2, -1), Vector2i(0, -2), Vector2i(-2, 0), Vector2i(2, -1), Vector2i(2, 0)]:
+		var all = buildings(b)
+		for i in all.size():
+			if not all[i].has("home") and all[i].faces.any(func(f): return f[2] == 1):
+				list.append([b.x, b.y, i])
+	return list
+
+# The middle of a building's street wall, and which way it looks
+static func doorstep(home):
+	var h = buildings(Vector2i(home[0], home[1]))[home[2]]
+	for f in h.faces:
+		if f[2] == 1:
+			var n = Vector3(f[0], 0, f[1])
+			return [Vector3(h.x, 0, h.z) + n * ((h.d if f[0] == 0 else h.w) * 0.5), n]
+
+# Signs on a forgotten building go out one after another
+static func dim(numbers, from, worn, salt):
+	for i in range(from, numbers.size(), 20):
+		var luck = fposmod(sin(i * 12.9 + salt) * 437.5, 1.0)
+		numbers[i + 17] *= 0.03 if luck < worn * 1.1 else 1.0 - worn * 0.5
+
 # Numbers for one drawn copy, in the layout MultiMesh wants: position and size, then color, then custom data
 static func push(to, turn, size, at, color, custom):
 	var c = cos(turn)
@@ -120,120 +157,130 @@ func put_sign(out, turn, size, at, i, power, n):
 	out.lamps.append([at + n * size.x * 0.8, colors[i], maxf(size.x, size.y) * 2.6, maxf(size.x, size.y) * 3.4])
 
 # Everything big enough to see from far away: tower blocks, giant signs and screens
-func skyline(b):
+func skyline(b, worn_list = {}):
 	var out = {"shaft0": PackedFloat32Array(), "shaft1": PackedFloat32Array(), "shaft2": PackedFloat32Array(), "shaft3": PackedFloat32Array(),
 		"sign": PackedFloat32Array(), "screen": PackedFloat32Array(), "lamps": []}
 	var mood = district(b)
-	for h in buildings(b):
-		var r = RandomNumberGenerator.new()
-		r.seed = h.seed + 1
-		var foot = Vector3(h.x, 0, h.z)
-		var bright = r.randf_range(0.3, 1.1)
-		var id = Color(r.randf(), r.randf(), bright, 1.0)
-		var kind = Color(h.style / 8.0, 0, 0)
-		var body = Vector3(h.w, h.low, h.d)
-		push(out["shaft%d" % (0 if h.low < h.high else h.shape)], 0.0, body, foot, kind, id)
-		var top = Vector3(h.w * h.in, h.high, h.d * h.in)
-		if h.high > h.low + 1.0:
-			id.a = 0.8 if h.high > 60.0 else 1.0
-			push(out["shaft%d" % h.shape], 0.0, Vector3(top.x, h.high - h.low, top.z), foot + Vector3(0, h.low, 0), kind, id)
-			push(out.shaft0, 0.0, Vector3(h.w * 1.02, 1.1, h.d * 1.02), foot + Vector3(0, h.low - 0.5, 0), Color(2 / 8.0, 0, 0), Color(id.r, id.g, 0, 1))
-			if h.high > 45.0:
-				for i in 1 + r.randi() % 3:
-					push(out["shaft%d" % h.shape], 0.0, Vector3(top.x * 1.03, 3.4, top.z * 1.03), foot + Vector3(0, lerpf(h.low, h.high, r.randf_range(0.2, 0.95)), 0), Color(2 / 8.0, 0, 0), Color(id.g, id.r, 0.1, 1))
-				if not h.has("home"): push(out.shaft0, 0.0, Vector3(top.x * 0.55, r.randf_range(3, 9), top.z * 0.55), foot + Vector3(r.randf_range(-2, 2), h.high, 0), Color(2 / 8.0, 0, 0), Color(id.g, id.r, 0.1, 1))
-		if h.has("round"):
-			continue
-		var show = shown(h.x, h.z)
-		# Thin lines of light up the corners of some towers
-		if h.high > 70.0 and not h.has("home") and r.randf() < 0.45 + show * 0.2:
-			var tint = [Color(0.15, 0.8, 1), Color(1, 0.62, 0.15), Color(1, 0.15, 0.5), Color(0.4, 0.3, 1), Color(0.75, 0.95, 1)][r.randi() % 5]
-			var pick = r.randi() % 4
-			for k in [pick, (pick + 1) % 4]:
-				var corner = [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)][k] * 0.5
-				push(out.sign, 0.0, Vector3(0.24, (h.high - h.low) * 0.96, 0.24), foot + Vector3(corner.x * top.x, (h.high + h.low) / 2.0, corner.y * top.z), tint, Color(0, r.randf_range(0.5, 1.0), 1, 0))
-		if h.high > 60.0 and r.randf() < 0.4:
-			var tint = [Color(0.2, 0.85, 1), Color(1, 0.2, 0.55), Color(1, 0.7, 0.3)][r.randi() % 3]
-			for k in 2 + r.randi() % 4:
-				push(out.sign, 0.0, Vector3(top.x + 0.4, 0.16, top.z + 0.4), foot + Vector3(0, h.high - 1.0 - k * 4.2, 0), tint, Color(0, 0.6, 1, 0))
-		for f in h.faces:
-			var stage = show if f[1] == 1 and f[0] == 0 else show * 0.5 if f[0] != 0 and f[0] * h.x < 0 else 0.0
-			if f[2] == 0 and not h.has("home") and stage < 0.9:
-				continue
-			var n = Vector3(f[0], 0, f[1])
-			var turn = atan2(n.x, n.z)
-			var side = Vector3(n.z, 0, -n.x)
-			var wide = (h.w if f[0] == 0 else h.d)
-			var deep = (h.d if f[0] == 0 else h.w)
-			var room = h.high - h.low
-			if h.has("face"):
-				var size = Vector2(wide * h.in, wide * h.in * 1.42)
-				push(out.screen, turn, Vector3(size.x, size.y, 1), foot + n * (deep * h.in * 0.5 + 0.35) + Vector3(0, 104 + size.y / 2.0, 0), Color(1, 0, 0), Color([0, 6, 1][posmod(b.x + b.y, 3)], 1.0, 0, 0))
-				out.lamps.append([foot + n * (deep * 0.5 + 24.0) + Vector3(0, 100, 0), Color(0.75, 0.2, 1.0), 70.0, 90.0])
-				continue
-			if stage > 0.4 and room > 30.0:
-				# Show piece: a portrait, a tall sign on the edge, a name across the top, small signs around them
-				var out_to = foot + n * (deep * h.in * 0.5 + 0.6)
-				var w = wide * h.in
-				var pic = clampf(w * r.randf_range(0.5, 0.68), 7.0, 24.0)
-				var edge = -1.0 if r.randf() < 0.5 else 1.0
-				var y = h.high - 2.5
-				if r.randf() < 0.75:
-					var i = 32 + r.randi() % 48
-					var s = w * r.randf_range(0.6, 0.9)
-					y -= s * 0.25
-					put_sign(out, turn, Vector3(s, s * 0.5, 0.5), out_to + Vector3(0, y, 0), i, 1.1, n)
-					y -= s * 0.25 + 2.0
-				var i = r.randi() % 32
-				var s = clampf(w * 0.2, 2.0, 5.0)
-				if s * 4.0 < y - h.low:
-					put_sign(out, turn, Vector3(s, s * 4.0, 0.6), out_to + side * edge * (w * 0.5 - s * 0.55) + Vector3(0, y - s * 2.0, 0), i, 1.2, n)
-				if pic * 1.333 < y - h.low and r.randf() < 0.7:
-					var who = r.randi() % 8
-					var p = out_to - side * edge * (w * 0.5 - pic * 0.5 - 0.6) + Vector3(0, y - pic * 0.667 - r.randf_range(0.0, 6.0), 0)
-					push(out.screen, turn, Vector3(pic, pic * 1.333, 1), p, Color(0, 0, 0), Color(who, 1.1, 0, 0))
-					out.lamps.append([p + n * pic * 0.7, FACE_LIGHT[who], pic * 4.0, pic * 3.4])
-					y -= pic * 1.333 + 7.0
-				else:
-					y -= s * 4.0 + 3.0
-				for k in 5:
-					var small = clampf(w * r.randf_range(0.16, 0.34), 2.0, 7.0)
-					var square = r.randf() < 0.4
-					if y - small < h.low:
-						break
-					put_sign(out, turn, Vector3(small, small if square else small * 0.5, 0.4), out_to + side * r.randf_range(-0.3, 0.3) * w + Vector3(0, y - small * 0.5, 0), (80 + r.randi() % 32) if square else (32 + r.randi() % 48), 1.2, n)
-					y -= small + r.randf_range(1.0, 9.0)
-				continue
-			var roll = r.randf()
-			if room > 26.0 and roll < 0.42 + stage * 0.1 and wide * h.in > 9.0:
-				# A giant portrait on the tower
-				var w = min(wide * h.in * 0.9, r.randf_range(10.0, 19.0) * (1.0 + stage * 0.4))
-				var tall = w * 1.333
-				if tall < room - 4.0:
-					var y = h.low + tall / 2.0 + 2.0 + r.randf() * min(room - tall - 4.0, 34.0 + stage * 60.0)
-					var i = r.randi() % 8
-					push(out.screen, turn, Vector3(w, tall, 1), foot + n * (deep * h.in * 0.5 + 0.5) + Vector3(0, y, 0), Color(0, 0, 0), Color(i, 1.0, 0, 0))
-					out.lamps.append([foot + n * (deep * h.in * 0.5 + w * 0.7) + Vector3(0, y, 0), FACE_LIGHT[i], w * 4.0, w * 3.4])
-			elif room > 16.0 and roll < 0.85 + stage * 0.15:
-				# A tall sign running down one edge of the tower
-				var i = r.randi() % 32
-				var w = r.randf_range(2.4, 4.6) * (1.0 + stage * 0.7)
-				var y = h.low + w * 2.0 + 1.0 + r.randf() * max(0.0, room - w * 4.0 - 3.0)
-				if w * 4.0 < room:
-					var at = foot + n * (deep * h.in * 0.5 + 0.6) + side * (wide * h.in * 0.5 - w * 0.6) * (1 if r.randf() < 0.5 else -1) + Vector3(0, y, 0)
-					push(out.sign, turn, Vector3(w, w * 4.0, 0.6), at, Color(1, 1, 1), Color(i, r.randf_range(0.9, 1.4), 0, 0))
-					out.lamps.append([at + n * w * 2.2, colors[i], w * 9.0, w * 11.0])
-			if r.randf() < 0.5 and wide > 9.0:
-				# A wide sign standing on the lower roof
-				var i = 32 + r.randi() % 48
-				var w = min(wide * 0.85, r.randf_range(7.0, 14.0))
-				var at = foot + n * (deep * 0.5 - 0.6) + Vector3(0, h.low + w * 0.25 + 0.8, 0)
-				push(out.sign, turn, Vector3(w, w * 0.5, 0.5), at, Color(1, 1, 1), Color(i, 1.2, 0, 0))
-				out.lamps.append([at + n * w * 0.8, colors[i], w * 3.0, w * 4.5])
+	for h in standing(b, worn_list):
+		var mark = [out.sign.size(), out.screen.size(), out.lamps.size()]
+		decorate(b, h, out)
+		if h.has("worn"):
+			dim(out.sign, mark[0], h.worn, h.seed % 100)
+			dim(out.screen, mark[1], h.worn, h.seed % 100)
+			for l in out.lamps.slice(mark[2]):
+				l[2] *= 1.0 - h.worn
 	return out
 
+func decorate(b, h, out):
+	var r = RandomNumberGenerator.new()
+	r.seed = h.seed + 1
+	var foot = Vector3(h.x, 0, h.z)
+	var bright = r.randf_range(0.3, 1.1)
+	var id = Color(r.randf(), r.randf(), bright, 1.0)
+	var worn = h.get("worn", 0.0)
+	var kind = Color(h.style / 8.0, worn, 0)
+	var body = Vector3(h.w, h.low, h.d)
+	push(out["shaft%d" % (0 if h.low < h.high else h.shape)], 0.0, body, foot, kind, id)
+	var top = Vector3(h.w * h.in, h.high, h.d * h.in)
+	if h.high > h.low + 1.0:
+		id.a = 0.8 if h.high > 60.0 else 1.0
+		push(out["shaft%d" % h.shape], 0.0, Vector3(top.x, h.high - h.low, top.z), foot + Vector3(0, h.low, 0), kind, id)
+		push(out.shaft0, 0.0, Vector3(h.w * 1.02, 1.1, h.d * 1.02), foot + Vector3(0, h.low - 0.5, 0), Color(2 / 8.0, 0, 0), Color(id.r, id.g, 0, 1))
+		if h.high > 45.0:
+			for i in 1 + r.randi() % 3:
+				push(out["shaft%d" % h.shape], 0.0, Vector3(top.x * 1.03, 3.4, top.z * 1.03), foot + Vector3(0, lerpf(h.low, h.high, r.randf_range(0.2, 0.95)), 0), Color(2 / 8.0, 0, 0), Color(id.g, id.r, 0.1, 1))
+			if not h.has("home"): push(out.shaft0, 0.0, Vector3(top.x * 0.55, r.randf_range(3, 9), top.z * 0.55), foot + Vector3(r.randf_range(-2, 2), h.high, 0), Color(2 / 8.0, 0, 0), Color(id.g, id.r, 0.1, 1))
+	if h.has("round"):
+		return
+	var show = shown(h.x, h.z)
+	# Thin lines of light up the corners of some towers
+	if h.high > 70.0 and not h.has("home") and r.randf() < 0.45 + show * 0.2:
+		var tint = [Color(0.15, 0.8, 1), Color(1, 0.62, 0.15), Color(1, 0.15, 0.5), Color(0.4, 0.3, 1), Color(0.75, 0.95, 1)][r.randi() % 5]
+		var pick = r.randi() % 4
+		for k in [pick, (pick + 1) % 4]:
+			var corner = [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)][k] * 0.5
+			push(out.sign, 0.0, Vector3(0.24, (h.high - h.low) * 0.96, 0.24), foot + Vector3(corner.x * top.x, (h.high + h.low) / 2.0, corner.y * top.z), tint, Color(0, r.randf_range(0.5, 1.0), 1, 0))
+	if h.high > 60.0 and r.randf() < 0.4:
+		var tint = [Color(0.2, 0.85, 1), Color(1, 0.2, 0.55), Color(1, 0.7, 0.3)][r.randi() % 3]
+		for k in 2 + r.randi() % 4:
+			push(out.sign, 0.0, Vector3(top.x + 0.4, 0.16, top.z + 0.4), foot + Vector3(0, h.high - 1.0 - k * 4.2, 0), tint, Color(0, 0.6, 1, 0))
+	for f in h.faces:
+		var stage = show if f[1] == 1 and f[0] == 0 else show * 0.5 if f[0] != 0 and f[0] * h.x < 0 else 0.0
+		if f[2] == 0 and not h.has("home") and stage < 0.9:
+			continue
+		var n = Vector3(f[0], 0, f[1])
+		var turn = atan2(n.x, n.z)
+		var side = Vector3(n.z, 0, -n.x)
+		var wide = (h.w if f[0] == 0 else h.d)
+		var deep = (h.d if f[0] == 0 else h.w)
+		var room = h.high - h.low
+		if h.has("face"):
+			var size = Vector2(wide * h.in, wide * h.in * 1.42)
+			push(out.screen, turn, Vector3(size.x, size.y, 1), foot + n * (deep * h.in * 0.5 + 0.35) + Vector3(0, 104 + size.y / 2.0, 0), Color(1, 0, 0), Color([0, 6, 1][posmod(b.x + b.y, 3)], 1.0, 0, 0))
+			out.lamps.append([foot + n * (deep * 0.5 + 24.0) + Vector3(0, 100, 0), Color(0.75, 0.2, 1.0), 70.0, 90.0])
+			continue
+		if stage > 0.4 and room > 30.0:
+			# Show piece: a portrait, a tall sign on the edge, a name across the top, small signs around them
+			var out_to = foot + n * (deep * h.in * 0.5 + 0.6)
+			var w = wide * h.in
+			var pic = clampf(w * r.randf_range(0.5, 0.68), 7.0, 24.0)
+			var edge = -1.0 if r.randf() < 0.5 else 1.0
+			var y = h.high - 2.5
+			if r.randf() < 0.75:
+				var i = 32 + r.randi() % 48
+				var s = w * r.randf_range(0.6, 0.9)
+				y -= s * 0.25
+				put_sign(out, turn, Vector3(s, s * 0.5, 0.5), out_to + Vector3(0, y, 0), i, 1.1, n)
+				y -= s * 0.25 + 2.0
+			var i = r.randi() % 32
+			var s = clampf(w * 0.2, 2.0, 5.0)
+			if s * 4.0 < y - h.low:
+				put_sign(out, turn, Vector3(s, s * 4.0, 0.6), out_to + side * edge * (w * 0.5 - s * 0.55) + Vector3(0, y - s * 2.0, 0), i, 1.2, n)
+			if pic * 1.333 < y - h.low and r.randf() < 0.7:
+				var who = r.randi() % 8
+				var p = out_to - side * edge * (w * 0.5 - pic * 0.5 - 0.6) + Vector3(0, y - pic * 0.667 - r.randf_range(0.0, 6.0), 0)
+				push(out.screen, turn, Vector3(pic, pic * 1.333, 1), p, Color(0, 0, 0), Color(who, 1.1, 0, 0))
+				out.lamps.append([p + n * pic * 0.7, FACE_LIGHT[who], pic * 4.0, pic * 3.4])
+				y -= pic * 1.333 + 7.0
+			else:
+				y -= s * 4.0 + 3.0
+			for k in 5:
+				var small = clampf(w * r.randf_range(0.16, 0.34), 2.0, 7.0)
+				var square = r.randf() < 0.4
+				if y - small < h.low:
+					break
+				put_sign(out, turn, Vector3(small, small if square else small * 0.5, 0.4), out_to + side * r.randf_range(-0.3, 0.3) * w + Vector3(0, y - small * 0.5, 0), (80 + r.randi() % 32) if square else (32 + r.randi() % 48), 1.2, n)
+				y -= small + r.randf_range(1.0, 9.0)
+			continue
+		var roll = r.randf()
+		if room > 26.0 and roll < 0.42 + stage * 0.1 and wide * h.in > 9.0:
+			# A giant portrait on the tower
+			var w = min(wide * h.in * 0.9, r.randf_range(10.0, 19.0) * (1.0 + stage * 0.4))
+			var tall = w * 1.333
+			if tall < room - 4.0:
+				var y = h.low + tall / 2.0 + 2.0 + r.randf() * min(room - tall - 4.0, 34.0 + stage * 60.0)
+				var i = r.randi() % 8
+				push(out.screen, turn, Vector3(w, tall, 1), foot + n * (deep * h.in * 0.5 + 0.5) + Vector3(0, y, 0), Color(0, 0, 0), Color(i, 1.0, 0, 0))
+				out.lamps.append([foot + n * (deep * h.in * 0.5 + w * 0.7) + Vector3(0, y, 0), FACE_LIGHT[i], w * 4.0, w * 3.4])
+		elif room > 16.0 and roll < 0.85 + stage * 0.15:
+			# A tall sign running down one edge of the tower
+			var i = r.randi() % 32
+			var w = r.randf_range(2.4, 4.6) * (1.0 + stage * 0.7)
+			var y = h.low + w * 2.0 + 1.0 + r.randf() * max(0.0, room - w * 4.0 - 3.0)
+			if w * 4.0 < room:
+				var at = foot + n * (deep * h.in * 0.5 + 0.6) + side * (wide * h.in * 0.5 - w * 0.6) * (1 if r.randf() < 0.5 else -1) + Vector3(0, y, 0)
+				push(out.sign, turn, Vector3(w, w * 4.0, 0.6), at, Color(1, 1, 1), Color(i, r.randf_range(0.9, 1.4), 0, 0))
+				out.lamps.append([at + n * w * 2.2, colors[i], w * 9.0, w * 11.0])
+		if r.randf() < 0.5 and wide > 9.0:
+			# A wide sign standing on the lower roof
+			var i = 32 + r.randi() % 48
+			var w = min(wide * 0.85, r.randf_range(7.0, 14.0))
+			var at = foot + n * (deep * 0.5 - 0.6) + Vector3(0, h.low + w * 0.25 + 0.8, 0)
+			push(out.sign, turn, Vector3(w, w * 0.5, 0.5), at, Color(1, 1, 1), Color(i, 1.2, 0, 0))
+			out.lamps.append([at + n * w * 0.8, colors[i], w * 3.0, w * 4.5])
+
 # Everything you only notice up close: shops, small signs, awnings, pipes, poles, and what is solid
-func street(b):
+func street(b, worn_list = {}):
 	var out = {"shop": PackedFloat32Array(), "sign": PackedFloat32Array(), "lamps": [], "solid": [], "shops": [], "parts": {}}
 	var mood = district(b)
 	var put = func(piece, turn, at, size = Vector3.ONE):
@@ -241,7 +288,9 @@ func street(b):
 			out.parts[piece] = PackedFloat32Array()
 		push(out.parts[piece], turn, size, at, Color(1, 1, 1), Color(0, 0, 0))
 	var menu = [[1, 1, 7, 2, 10, 6, 8, 9, 11], [0, 3, 0, 3, 5, 5, 8, 2, 10, 9, 0, 3], [4, 11, 11, 5, 4, 0, 9, 1, 2, 3]][mood]
-	for h in buildings(b):
+	for h in standing(b, worn_list):
+		var worn = h.get("worn", 0.0)
+		var first = [out.sign.size(), out.lamps.size()]
 		var r = RandomNumberGenerator.new()
 		r.seed = h.seed + 2
 		var foot = Vector3(h.x, 0, h.z)
@@ -250,6 +299,8 @@ func street(b):
 			out.solid.append([foot + Vector3(0, (h.high + h.low) / 2.0, 0), Vector3(h.w * h.in, h.high - h.low, h.d * h.in)])
 		if not h.has("home"):
 			var roof = ["roof_a", "roof_b", "roof_c"][r.randi() % 3]
+			if worn > 0.4:
+				roof = "ruin_top"
 			put.call(roof, 0.0, Vector3(h.x, h.high, h.z), Vector3(h.w * h.in / 12.0, clampf(h.w / 12.0, 0.8, 1.6), h.d * h.in / 12.0) if h.high > h.low + 1.0 else Vector3(h.w / 12.0, 1.0, h.d / 12.0))
 		for f in h.faces:
 			var n = Vector3(f[0], 0, f[1])
@@ -263,11 +314,15 @@ func street(b):
 			var glow = Color(0, 0, 0)
 			for i in bays:
 				var kind = menu[r.randi() % menu.size()] if main or r.randf() < 0.45 else [10, 2, 10, 9][r.randi() % 4]
+				if fposmod(h.seed * 0.137 + i * 0.381, 1.0) < worn * 1.2:
+					kind = 2  # closed for good
 				var at = wall + side * ((i + 0.5) / bays - 0.5) * (wide - 0.4)
+				if main and worn > 0.5 and i % 2 == 0:
+					put.call("rubble", turn, at + n * 0.2 + Vector3(0, 0.12, 0))
 				push(out.shop, turn, Vector3(SHOP_W * fit, SHOP_H, 1), at + n * 0.08 + Vector3(0, SHOP_H / 2.0 + 0.12, 0), Color(1, 1, 1), Color(kind, r.randf_range(0.8, 1.15), r.randf(), 0))
 				glow += SHOP_LIGHT[kind] * (0.35 if kind in [2, 10] else 1.0)
 				out.shops.append([at + n * 0.8, kind])
-				if r.randf() < 0.75:
+				if r.randf() < 0.75 and worn < 0.4:
 					put.call("awning", turn, at + Vector3(0, SHOP_H + 0.2, 0), Vector3(fit, 1, 1))
 				if main and r.randf() < 0.55:
 					var s = 32 + r.randi() % 48
@@ -300,6 +355,10 @@ func street(b):
 					put.call(piece, turn, wall + x + Vector3(0, r.randf_range(6.5, h.low - tall), 0))
 				if h.high - h.low > 20.0 and r.randf() < 0.7 and piece != "catwalk":
 					put.call(piece, turn, foot + n * ((h.d if f[0] == 0 else h.w) * 0.5 * h.in) + x * h.in * 0.9 + Vector3(0, r.randf_range(h.low, h.high - tall), 0))
+		if worn > 0.0:
+			dim(out.sign, first[0], worn, h.seed % 100)
+			for l in out.lamps.slice(first[1]):
+				l[2] *= 1.0 - worn * 0.85
 	# Poles and street lamps along the pavement
 	var q = rect(b)
 	var r = dice(b, 3)
@@ -313,6 +372,10 @@ func street(b):
 			if r.randf() < 0.35:
 				var v = p + e[1] * 4.0 + inward * 0.2
 				put.call("bollards", e[3], Vector3(v.x, 0.12, v.y))
+	# The street train's rails, along the pavement in front of the balcony tower
+	if b.y == 0:
+		for i in 2:
+			put.call("rails", 0.0, Vector3(line(b.x, 0) + 20.0 + i * 40.0, 0.0, RAIL_Z))
 	# The raised road over every sixth cross street
 	if posmod(b.y, 6) == 3 and avenue(b.y):
 		for i in 2:

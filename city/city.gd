@@ -8,11 +8,18 @@ var traffic = preload("res://city/traffic.gd").new()
 var balcony = preload("res://city/balcony.gd").new()
 var dragon = preload("res://city/dragon.gd").new()
 var people = preload("res://city/people.gd").new()
+var tram = preload("res://city/tram.gd").new()
+var residents = preload("res://city/residents.gd").new()
 var weather = preload("res://city/weather.gd").new()
 var soft = 0.0
+var songs = {}           # what memory.gd remembers, and which day it is
+var today = 0
 
 func _ready():
-	for part in [world, traffic, balcony, dragon, people, weather]:
+	residents.people = people
+	residents.tram = tram
+	residents.balcony = balcony
+	for part in [world, traffic, balcony, dragon, people, tram, residents, weather]:
 		add_child(part)
 		part.build()
 	world.map.looks.append_array(people.looks)
@@ -20,8 +27,10 @@ func _ready():
 	world.map.looks.append_array(dragon.looks)
 	for l in people.looks + dragon.looks:
 		l.set_shader_parameter("light_map", world.map.get_texture())
-	people.light = world.map
+	residents.invent(songs)
+	world.plan.ruins = residents.ruins(songs, today)
 	world.follow(Layout.EYE, true)
+	residents.settle(songs, today)
 	var moon = DirectionalLight3D.new()
 	moon.light_color = Color(0.35, 0.6, 0.8)
 	moon.light_energy = 0.12
@@ -41,8 +50,11 @@ func burst():
 func poster(image):
 	world.poster(image)
 
-func residents(songs):
-	people.settle(songs)
+# A song begins
+func song_started(key, day, high):
+	today = day
+	residents.settle(songs, today, key, high)
+	world.rebuild(residents.ruins(songs, today))
 
 func react(t, delta, bass, high, kick, burning, you, eye, ahead):
 	soft = lerpf(soft, high, 0.03)
@@ -53,6 +65,8 @@ func react(t, delta, bass, high, kick, burning, you, eye, ahead):
 	balcony.react(bass, kick)
 	weather.follow(eye)
 	people.react(t, delta, bass, kick, you)
+	tram.react(delta)
+	residents.react(t, delta, you)
 	dragon.react(t, kick, burning, you, eye, ahead)
 	if burning and kick == 1.0:
 		burst()

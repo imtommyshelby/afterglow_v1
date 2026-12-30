@@ -10,6 +10,7 @@ var working = false
 var floor_look
 var strips
 var street_look
+var doors = []          # the balcony lift, then the street lift
 
 func build():
 	var y = Layout.DECK_Y
@@ -58,13 +59,28 @@ func lift(p, turn):
 	add_child(node)
 	node.position = p
 	node.rotation.y = turn
+	add_mesh(QuadMesh.new(), Vector3(0, 1.15, -0.003), mat(Color(1.0, 0.86, 0.66), 1.1), node).basis = Basis(Vector3.UP, PI).scaled(Vector3(1.9, 2.25, 1))
+	var pair = []
 	var steel = mat(Color(0.10, 0.11, 0.13), 0.0, 0.8, 0.35)
 	box(Vector3(0, 1.4, 0.35), Vector3(2.6, 2.8, 0.7), mat(Color(0.03, 0.033, 0.04), 0.0, 0.5, 0.4), node)
 	for side in [-1, 1]:
-		box(Vector3(side * 0.5, 1.15, -0.02), Vector3(0.96, 2.25, 0.06), steel, node)
+		pair.append(box(Vector3(side * 0.5, 1.15, -0.04), Vector3(0.98, 2.25, 0.06), steel, node))
 		box(Vector3(side * 1.08, 1.2, -0.05), Vector3(0.06, 2.4, 0.06), mat(TEAL, 2.5), node)
 	box(Vector3(0, 2.42, -0.05), Vector3(2.2, 0.06, 0.06), mat(TEAL, 2.5), node)
 	words("昇降機", Vector3(0, 2.62, -0.06), AMBER, 0.24, node).rotation.y = PI
+	doors.append(pair)
+
+# Somebody arrives: the doors slide apart, wait, and close
+func open(which):
+	for k in 2:
+		var door = doors[which][k]
+		var side = [-1, 1][k]
+		var move = create_tween()
+		move.tween_property(door, "position:x", side * 0.98, 0.6).set_trans(Tween.TRANS_SINE)
+		move.parallel().tween_property(door, "scale:x", 0.12, 0.6)
+		move.tween_interval(2.4)
+		move.tween_property(door, "position:x", side * 0.5, 0.7)
+		move.parallel().tween_property(door, "scale:x", 1.0, 0.7)
 
 func at(i, y):
 	return Vector3(CORNERS[i].x, y, CORNERS[i].y)

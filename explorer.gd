@@ -20,7 +20,7 @@ var car_speed = Vector3.ZERO
 var parked = []
 var note = ""
 var note_time = 0.0
-var residents = []
+var residents            # city/residents.gd
 var world
 var walking = 0.0
 var gravity = 22.0
@@ -56,7 +56,7 @@ func become(i):
 	var turned = body.rotation.y if body else 0.0
 	if body:
 		body.queue_free()
-	body = people.single(who)
+	body = people.single(people.YOU + who, who, who)
 	body.rotation.y = turned
 	add_child(body)
 
@@ -67,8 +67,8 @@ func park():
 		if c != car and Vector2(c.position.x - position.x, c.position.z - position.z).length() > 130.0 and position.y < 90.0:
 			var b = Plan.block_at(position) + [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 0)][i - 1]
 			var q = Plan.rect(b)
-			c.position = Vector3(q.position.x + 16.0 + i * 5.0, 0.3, q.position.y - 1.5)
-			c.rotation = Vector3.ZERO
+			c.position = Vector3(q.position.x - 1.5, 0.3, q.position.y + 16.0 + i * 5.0)  # the train needs the other kerb
+			c.rotation = Vector3(0, PI / 2.0, 0)
 
 func start_walking():
 	if not free:
@@ -120,12 +120,15 @@ func offer() -> Variant:
 		return ["take the lift down to the street", func(): jump(LIFT_STREET, 0.0)]
 	if position.distance_to(LIFT_STREET) < 2.6:
 		return ["take the lift up to the balcony", func(): jump(LIFT_TOP, 0.4)]
-	for r in residents:
-		if is_instance_valid(r.node) and r.node.global_position.distance_to(position) < 2.6:
+	for r in residents.list:
+		if r.node.visible and r.node.position.distance_to(position) < 2.6:
 			return ["talk", func(): say(r.line)]
 	for c in parked:
 		if c.position.distance_to(position) < 4.2:
 			return ["fly this car", func(): enter_car(c)]
+	var plate = residents.plate_near(position) if position.y < 2.0 else ""
+	if plate:
+		return ["read the name plate", func(): say(plate)]
 	var shop = world.shop_near(position) if position.y < 2.0 else -1
 	if shop >= 0:
 		return ["look inside", func(): say(LINES[shop])]
@@ -178,8 +181,7 @@ func _physics_process(delta):
 	walking = lerpf(walking, flat, 1.0 - exp(-delta * 8.0))
 	step += flat * people.STRIDE * delta
 	dance = lerpf(dance, clampf(people.energy * 1.6 - 0.35, 0.0, 1.0) if flat < 0.2 and free else 0.0, 1.0 - exp(-delta * 2.0))
-	body.multimesh.set_instance_custom_data(0, Color(step, clampf(walking / 7.2, 0.0, 1.0), dance, who + 0.6))
-	people.pulse(body.material_override, people.looks[0].get_shader_parameter("beat"))
+	people.pose(body, people.YOU + who, step, clampf(walking / 7.2, 0.0, 1.0), dance)
 	if flat > 0.3:
 		body.rotation.y = lerp_angle(body.rotation.y, atan2(velocity.x, velocity.z), 1.0 - exp(-delta * 10.0))
 

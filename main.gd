@@ -58,13 +58,15 @@ func _ready():
 	mic.stream = AudioStreamMicrophone.new()
 	mic.bus = "Mic"
 	add_child(mic)
+	city.songs = memory.songs
+	city.today = memory.today()
 	add_child(city)
 	you = preload("res://explorer.gd").new()
 	you.world = city.world
 	you.people = city.people
 	add_child(you)
-	city.residents(memory.songs)
-	you.residents = city.people.residents
+	you.residents = city.residents
+	city.residents.news.connect(you.say)
 	build_ui()
 	set_quality(0)
 	resized = get_window().size
@@ -194,12 +196,14 @@ func next_song():
 	set_source(0)
 	player.stream = stream
 	player.play()
-	song = memory.song(FileAccess.get_md5(path), path.get_file().get_basename())
+	var key = FileAccess.get_md5(path)
+	song = memory.song(key, path.get_file().get_basename())
+	song.last = memory.today()
 	known = not song.drops.is_empty()
 	var month = memory.month()
 	song.plays[month] = song.plays.get(month, 0) + 1
+	city.song_started(key, memory.today(), not you.free or you.position.y > 60.0)
 	memory.save()
-	city.residents(memory.songs)
 	cool = 0.0
 	hint.text = song.title + ("  (remembered)" if known else "  (learning)")
 

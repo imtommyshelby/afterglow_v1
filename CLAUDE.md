@@ -23,7 +23,8 @@ signs and original characters.
 
 Status: setup and cleanup are done. In Look, the owner asked (December 2026) for an open world that matches
 `references/` (subfolders: scenes and buildings, characters, dragon). A first version of all of it is built: endless city,
-signs, dragon, eight characters, walking and flying. It waits for the owner's OK. Ask before starting phase 4.
+signs, dragon, eight characters, walking and flying. The owner approved it. Then the resident features were added: unique
+residents, arrivals, presents, fading and ruins. They wait for the owner's OK. Ask before starting phase 4.
 
 ### 1. Setup
 - Write this plan.
@@ -128,10 +129,13 @@ Done when: a stranger can download it, run it and play a song without help.
 - The open world: `city/plan.gd` decides what stands on each 80 m block (only numbers, same result every time, safe on
   another thread). `city/world.gd` builds blocks near you and removes far ones. `shown()` and `limit()` in the plan shape
   what the balcony sees. Scale is 1 unit = 1 metre.
-- `explorer.gd` is you: walking, the E key, lift, flying car, changing character. `city/people.gd` is the crowd, the
-  residents (one per remembered song) and all bodies. People have no skeleton: `shaders/people.gdshaderinc` bends them.
+- `explorer.gd` is you: walking, the E key, lift, flying car, changing character. `city/people.gd` is the crowd and
+  all bodies: a head and a body model, plus one row of colors in the `wardrobe` picture (`shaders/wardrobe.gdshaderinc`). People have no skeleton: `shaders/people.gdshaderinc` bends them.
+- `city/residents.gd` gives every song a person: look, name and building are saved in the song's `resident` entry, the day it was
+  last played in `last`. The numbers for presents, fading, leaving and ruins are at the top of the file. `city/tram.gd` is the train.
+- Ruins: `plan.ruins` says how worn each building is. Replace it only through `world.rebuild()`, because other threads read it.
 - `city/dragon.gd` flies the dragon. Its body is one straight mesh bent in `shaders/dragon.gdshader`.
-- Characters and dragon are rebuilt with `tools/people.py` or `tools/dragon.py` (makes .npz files), then
+- Characters and dragon are rebuilt with `tools/people.py` or `tools/dragon.py` (makes .npz files; `cast` writes `cast.json`), then
   `tools/blender/pack.py` (makes the .glb; use `--light` for people). `tools/portraits.py` holds the cast's looks.
 - Speed: the screen caps at 60, so a frame rate of 60 hides the real cost. To measure it, raise
   `scaling_3d_scale` until it drops below 60. Balanced draws 1440 lines with 1080 lines of 3D.
@@ -143,10 +147,10 @@ Done when: a stranger can download it, run it and play a song without help.
   Because of that, neon lamps cannot move or change with the music. Use `lamp()` for the few that must.
 - Godot ignores a fog volume's glow when its density is zero, and rounds faint glow down in coarse steps.
   `shaders/mist.gdshader` works around both.
-- Measured in Balanced at 5K: balcony 12.2 ms, dragon fire 13.9, busy crossing 14.4, Eco about 9. The limit is 16.7.
+- Measured in Balanced at 5K: balcony 12.8 ms, dragon fire 14.1, crossing 15.2, street with 20 residents 15.4, Eco about 10. The limit is 16.7.
   Far people use a light mesh and are not in the mirror; drawing them in full cost 8 ms.
 - `city/city.gd` starts every part and passes on your position and the music: `world`, `traffic`, `balcony` (deck, lift,
-  mirror), `dragon`, `people`, `weather`.
+  mirror), `dragon`, `people`, `tram`, `residents`, `weather`.
 - `city/part.gd` holds the tools they all share (colors, materials, shapes, lights, text).
 - Not tested yet: a real microphone, and party mode from a real phone.
 - `memory.gd` remembers songs. `party.gd` is party mode.

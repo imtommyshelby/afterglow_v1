@@ -33,7 +33,9 @@ In a flying car: W and S to go, mouse to steer, Space up, Shift down.
 - Drop several songs to queue them. Afterglow learns where a song's drop is on first play and expects it next time.
 - Drop a PNG, JPG or WEBP picture to show it on the giant screens.
 - The city never ends: new blocks appear as you travel, and the same place always looks the same.
-- Each remembered song brings one resident, who waits in front of the balcony tower.
+- Each song brings one resident, who arrives by train, lift or hologram. No two look the same, and each has a building with their name on it.
+- Play a song 5, 15 and 40 times and its resident gets a drone, wings of light, and a halo.
+- Leave a song alone for two weeks and its resident starts to fade. After 45 days they leave, and by 90 days their building is a ruin. Play the song to bring them back.
 - To react to other apps' sound, choose "Mic or loopback input" and pick a loopback device in the panel (BlackHole on Mac, Stereo Mix on some Windows PCs, a monitor source on Linux).
 - "Save monthly postcard" saves `afterglow-postcard.png` in your Pictures folder and replaces the previous one.
 - Party mode lets phones on your Wi-Fi trigger effects. It opens port 8910 until you close the app, so use it only on networks you trust.
