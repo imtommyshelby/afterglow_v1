@@ -1,5 +1,6 @@
 // Who wears what. Every person owns one row of a small picture made by city/people.gd:
-// 0 hair, 1 hair tips, 2 coat, 3 lining, 4 trousers, 5 glowing lines, 6 skin, 7 = how far arrived, how faded
+// 0 hair, 1 hair tips, 2 coat, 3 lining, 4 trousers, 5 glowing lines, 6 skin, 7 = how far arrived, how faded,
+// 8 = how far the hair swings, 9 = how far the coat swings
 // The models keep the colors they were made with; "was_" says which color is which, so it can be swapped.
 uniform sampler2D wardrobe : filter_nearest, repeat_disable, hint_default_transparent;
 uniform vec3 was_hair = vec3(-1.0);

@@ -245,7 +245,7 @@ func dress_up(r):
 	if r.gifts >= 2:
 		var tall = people.TALL[int(r.look.body)]
 		var glow = Color("ffc83a") if r.gifts >= 3 else Color(people.TRIM[int(r.look.trim)])
-		var wings = people.many(light_gear(glow.srgb_to_linear(), tall / 1.72, r.gifts >= 3), 1, gear_look)
+		var wings = people.many(light_gear(glow.srgb_to_linear(), tall / people.BASE, r.gifts >= 3), 1, gear_look)
 		wings.multimesh.set_instance_transform(0, Transform3D())
 		wings.custom_aabb = AABB(Vector3(-2, -0.5, -2), Vector3(4, 4, 4))
 		r.body.add_child(wings)
@@ -268,7 +268,7 @@ func light_gear(color, k, halo):
 				st.set_normal(Vector3(0, 0, -1))
 				st.set_uv(Vector2(-1, -1))
 				st.set_uv2(Vector2.ZERO)
-				st.add_vertex(q[c] * k)
+				st.add_vertex((q[c] + Vector3(0, 0.07, 0)) * k)
 	for side in [-1.0, 1.0]:
 		for f in 5:
 			var a = lerpf(1.15, -0.75, f / 4.0)
@@ -346,14 +346,21 @@ func react(t, delta, you, ground):
 		var near = you.distance_to(r.node.position)
 		if not r.path.is_empty():
 			var to = r.path[0] - r.node.position
-			var far = min(1.5 * delta, to.length())
+			# Those with a long way to go run, and slow down before they arrive
+			var left = to.length()
+			for i in r.path.size() - 1:
+				left += r.path[i].distance_to(r.path[i + 1])
+			r.now = lerpf(r.get("now", 0.0), 3.4 if left > 5.0 else 1.5, 1.0 - exp(-delta * 4.0))
+			var far = min(r.now * delta, to.length())
 			r.node.position += to.normalized() * far
-			r.step += far * people.STRIDE
-			go = 0.4
+			r.step = fposmod(r.step + far * people.stride(r.now, people.TALL[int(r.look.body)]), TAU)
+			go = r.now / people.FAST
 			face = atan2(to.x, to.z)
 			if to.length() < 0.06:
 				r.path.pop_front()
-		elif near < 3.0:
+		else:
+			r.now = 0.0
+		if r.path.is_empty() and near < 3.0:
 			face = atan2(you.x - r.node.position.x, you.z - r.node.position.z)
 		r.go = lerpf(r.get("go", 0.0), go, 1.0 - exp(-delta * 7.0))
 		r.node.rotation.y = lerp_angle(r.node.rotation.y, face, 1.0 - exp(-delta * 5.0))
@@ -361,7 +368,9 @@ func react(t, delta, you, ground):
 		people.presence(r.row, r.seen, r.fade)
 		ground.spot(r.node.position, Vector2(1.15, 1.0), 0.0, 0.85 * r.seen * (1.0 - r.fade * 0.6))
 		people.pose(r.body, r.row, r.step, r.go, dance)
-		people.detail(r.body, near < 7.5 or r.guest)
+		if near < 14.0:
+			people.swing(r.row, Vector3(sin(r.node.rotation.y), 0, cos(r.node.rotation.y)) * r.go * people.FAST, r.node.rotation.y, r.step + (people.groove * PI if dance > 0.1 else 0.0), delta)
+		people.detail(r.body, near < 6.0 or r.guest)
 		if r.gifts >= 1:
 			r.drone.position = Vector3(cos(t * 0.6 + r.row) * 0.62, 1.72 + sin(t * 1.7 + r.row) * 0.07, sin(t * 0.6 + r.row) * 0.45)
 			r.drone.rotation.y = -t * 0.6 - r.row + PI / 2.0

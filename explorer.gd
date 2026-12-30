@@ -23,6 +23,9 @@ var note_time = 0.0
 var residents            # city/residents.gd
 var world
 var walking = 0.0
+var always_run = false   # the R key
+var air = 0.0            # 1 while jumping or falling
+var lean = Vector2.ZERO  # into turns, and into starting and stopping
 var gravity = 22.0
 var who = 0
 var people
@@ -101,6 +104,9 @@ func _unhandled_input(event):
 			KEY_TAB:
 				become(who + 1)
 				say("You are now %s." % people.NAMES[who])
+			KEY_R:
+				always_run = not always_run
+				say("Running. Press R to walk again." if always_run else "Walking. Press R to run, or hold Shift.")
 			KEY_C:
 				free = not free
 			KEY_W, KEY_A, KEY_S, KEY_D:
@@ -167,10 +173,13 @@ func _physics_process(delta):
 		return
 	var w = wish() if free else Vector2.ZERO
 	var way = (Basis(Vector3.UP, turn) * Vector3(w.x, 0, w.y)).limit_length(1.0)
-	var speed = 7.2 if key(KEY_SHIFT) else 2.9
+	var speed = 2.2 if key(KEY_SHIFT) == always_run else 6.8
 	var want = way * speed
-	velocity.x = lerpf(velocity.x, want.x, 1.0 - exp(-delta * 10.0))
-	velocity.z = lerpf(velocity.z, want.z, 1.0 - exp(-delta * 10.0))
+	# A body has weight: it needs a moment to get going and to stop, and steers less in the air
+	var before = Vector2(velocity.x, velocity.z)
+	var now = before.move_toward(Vector2(want.x, want.z), delta * ((22.0 if want == Vector3.ZERO else 16.0) if is_on_floor() else 6.0))
+	velocity.x = now.x
+	velocity.z = now.y
 	velocity.y -= gravity * delta
 	if is_on_floor() and free and key(KEY_SPACE):
 		velocity.y = 7.4
@@ -178,12 +187,18 @@ func _physics_process(delta):
 	if position.y < -3.0:
 		jump(LIFT_STREET, 0.0)
 	var flat = Vector2(velocity.x, velocity.z).length()
-	walking = lerpf(walking, flat, 1.0 - exp(-delta * 8.0))
-	step += flat * people.STRIDE * delta
+	walking = lerpf(walking, flat, 1.0 - exp(-delta * 12.0))
+	air = move_toward(air, 0.0 if is_on_floor() else 1.0, delta * (9.0 if is_on_floor() else 5.0))
+	step = fposmod(step + flat * people.stride(walking, people.TALL[who]) * delta * (1.0 - air), TAU)
 	dance = lerpf(dance, clampf(people.energy * 1.6 - 0.35, 0.0, 1.0) if flat < 0.2 and free else 0.0, 1.0 - exp(-delta * 2.0))
-	people.pose(body, people.YOU + who, step, clampf(walking / 7.2, 0.0, 1.0), dance)
+	people.pose(body, people.YOU + who, step, clampf(walking / people.FAST, 0.0, 1.0), dance if air < 0.05 else -air)
 	if flat > 0.3:
-		body.rotation.y = lerp_angle(body.rotation.y, atan2(velocity.x, velocity.z), 1.0 - exp(-delta * 10.0))
+		body.rotation.y = lerp_angle(body.rotation.y, atan2(velocity.x, velocity.z), 1.0 - exp(-delta * 9.0))
+	var pull = Basis(Vector3.UP, -body.rotation.y) * Vector3(now.x - before.x, 0, now.y - before.y) / delta
+	lean = lean.lerp(Vector2(clampf(pull.z * 0.011, -0.16, 0.16), clampf(-pull.x * 0.016, -0.20, 0.20)), 1.0 - exp(-delta * 7.0))
+	body.rotation.x = lean.x
+	body.rotation.z = lean.y
+	people.swing(people.YOU + who, velocity if not is_on_floor() else Vector3(velocity.x, 0, velocity.z), body.rotation.y, step + (people.groove * PI if dance > 0.1 else 0.0), delta)
 
 func drive(delta):
 	var look = Basis(Vector3.UP, turn) * Basis(Vector3.RIGHT, tilt * 0.6)

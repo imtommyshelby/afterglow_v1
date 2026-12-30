@@ -70,9 +70,10 @@ func react(t, delta, bass, high, kick, burning, you, eye, ahead):
 	balcony.follow(eye)
 	balcony.react(bass, kick)
 	weather.follow(eye)
-	people.react(t, delta, bass, kick, you, ground)
+	people.react(t, delta, bass, kick, you, ground, burning)
 	tram.react(delta)
 	residents.react(t, delta, you, ground)
+	people.finish()
 	for spot in own_shadows.call():
 		ground.spot(spot[0], spot[1], spot[2], 0.9)
 	ground.end()

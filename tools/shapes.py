@@ -33,5 +33,5 @@ class Model:   # collects pieces; every piece has points, faces, colors, picture
         n = len(v); s.p.append(dict(v=v, f=f[:, ::-1], c=np.broadcast_to(np.array(color, np.float32), (n, 4)).copy(), uv=np.broadcast_to(np.array(uv, np.float32), (n, 2)).copy(), uv2=np.broadcast_to(np.array(move, np.float32), (n, 2)).copy(), keep=keep))
     def save(s, path):
         for p in s.p:   # keep every piece light enough to draw a crowd
-            if p["keep"] < 1: big = np.ptp(p["v"], axis=0).max() > .2; p["keep"] = min(p["keep"], (s.cap if big else s.cap / 4) / len(p["f"]))
-        np.savez(path, n=len(s.p), **{f"{k}_{i}": p[k] for i, p in enumerate(s.p) for k in p})
+            if p["keep"] < 1: big = np.ptp(p["v"], axis=0).max() > .2; p["keep"] = min(p["keep"], (p.get("cap", 0) or s.cap if big else s.cap / 4) / len(p["f"]))
+        np.savez(path, n=len(s.p), **{f"{k}_{i}": p[k] for i, p in enumerate(s.p) for k in p if k != "cap"})

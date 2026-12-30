@@ -18,6 +18,7 @@ You start on the balcony. Click the picture, or press W, to take control.
 | --- | --- |
 | W A S D and mouse | Walk and look around |
 | Shift, Space | Run, jump |
+| R | Keep running, or go back to walking |
 | E | Use what is in front of you: lift, shop, flying car, a resident |
 | Tab | Change character |
 | C | Back to the calm balcony view, and back again |

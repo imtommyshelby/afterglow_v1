@@ -18,6 +18,6 @@ for path in [a for a in args[1:] if a != "--light"]:
         objs.append(o)
     bpy.ops.object.select_all(action="DESELECT"); [o.select_set(True) for o in objs]; bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); objs[0].name = objs[0].data.name = name
     if "--light" in sys.argv:   # a light copy for people far away
-        o = objs[0].copy(); o.data = objs[0].data.copy(); bpy.context.collection.objects.link(o); o.name = o.data.name = name + "_light"; m = o.modifiers.new("d", "DECIMATE"); m.ratio = .11; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="d")
+        o = objs[0].copy(); o.data = objs[0].data.copy(); bpy.context.collection.objects.link(o); o.name = o.data.name = name + "_light"; m = o.modifiers.new("d", "DECIMATE"); m.ratio = .075; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="d")
     print("MODEL", name, len(objs[0].data.polygons), flush=True)
 bpy.ops.export_scene.gltf(filepath=args[0], export_format="GLB", export_vertex_color="NAME", export_vertex_color_name="Col", export_materials="NONE", export_animations=False)

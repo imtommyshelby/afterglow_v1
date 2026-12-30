@@ -25,7 +25,7 @@ Status: setup and cleanup are done. In Look, the owner asked (December 2026) for
 `references/` (subfolders: scenes and buildings, characters, dragon). A first version of all of it is built: endless city,
 signs, dragon, eight characters, walking and flying. The owner approved it. Then the resident features were added: unique
 residents, arrivals, presents, fading and ruins. Then the owner asked for more realistic graphics and for graphics settings:
-built, waiting for the owner's OK. Ask before starting phase 4.
+built. Then for bolder characters, running and better movement: built, waiting for the owner's OK. Ask before starting phase 4.
 
 ### 1. Setup
 - Write this plan.
@@ -132,12 +132,15 @@ Done when: a stranger can download it, run it and play a song without help.
   what the balcony sees. Scale is 1 unit = 1 metre.
 - `explorer.gd` is you: walking, the E key, lift, flying car, changing character. `city/people.gd` is the crowd and
   all bodies: a head and a body model, plus one row of colors in the `wardrobe` picture (`shaders/wardrobe.gdshaderinc`). People have no skeleton: `shaders/people.gdshaderinc` bends them.
+  It places each foot on the ground first and then works out the knee and hip, so feet do not slide. `step_length()` there and `stride()` in
+  `people.gd` must use the same numbers. `swing()` in `people.gd` holds the springs for hair and coats (wardrobe columns 8 and 9).
 - `city/residents.gd` gives every song a person: look, name and building are saved in the song's `resident` entry, the day it was
   last played in `last`. The numbers for presents, fading, leaving and ruins are at the top of the file. `city/tram.gd` is the train.
 - Ruins: `plan.ruins` says how worn each building is. Replace it only through `world.rebuild()`, because other threads read it.
 - `city/dragon.gd` flies the dragon. Its body is one straight mesh bent in `shaders/dragon.gdshader`.
 - Characters and dragon are rebuilt with `tools/people.py` or `tools/dragon.py` (makes .npz files; `cast` writes `cast.json`), then
-  `tools/blender/pack.py` (makes the .glb; use `--light` for people). `tools/portraits.py` holds the cast's looks.
+  `tools/blender/pack.py` (makes the .glb; use `--light` for people). `tools/portraits.py` holds the cast's colors and billboards,
+  `LOOK` in `tools/people.py` their height, clothes, gear and eyes. Characters are dressed adults: bold and stylish, never sexual.
 - Speed: the screen caps at 60, so a frame rate of 60 hides the real cost. To measure it, raise
   `scaling_3d_scale` until it drops below 60. Balanced draws 1440 lines with 936 lines of 3D.
   Switch lag protection off first (`graphics.chosen.protect = false`), or it changes the sharpness while you measure.
@@ -158,7 +161,8 @@ Done when: a stranger can download it, run it and play a song without help.
   and shadows. Only things on layer 20 (`SHADOWS`) cast shadows, and the main camera must not draw that layer.
 - Vertex alpha in `parts.glb`: 1 = plain, about 0.7 = polished paint or glass, 0 = glows.
 - To take a test picture, use the game's own camera. If a script moves the camera, the wet floor shows the wrong reflection.
-- Measured in Balanced on the full screen: balcony 11.9 ms, dragon fire 12.7, crossing 15.1, street with 20 residents 15.7, Eco about 9.
+- Measured in Balanced on the full screen: balcony 12.0 ms, dragon fire 12.3, crossing 15.6, street with 20 residents 14.9, Eco about 9.5.
+  The Mac gets up to 2 ms slower as it warms up, so compare versions by taking turns.
   The limit is 16.7. High takes 23 to 32 ms and Ultra 54 to 74 on the M3: they are for stronger computers.
   Expensive things: the first real lamp 1.5 ms, ink outlines on far people 2 ms (removed), corner shadows (SSAO) 2.8 ms.
   Far people use a light mesh and are not in the mirror; drawing them in full cost 8 ms.
