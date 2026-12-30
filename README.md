@@ -69,4 +69,9 @@ Open "Graphics settings" in the panel. The normal setting is automatic: Afterglo
 - "Save monthly postcard" saves `afterglow-postcard.png` in your Pictures folder and replaces the previous one.
 - Party mode lets phones on your Wi-Fi trigger effects. It opens port 8910 until you close the app, so use it only on networks you trust.
 
-Credits for artwork are in `CREDITS.md`.
+## License
+
+Afterglow is open source. Copyright (C) 2026 Sagnik Sarkar.
+You may use, change and share it under the GNU General Public License, version 3 (see `LICENSE`).
+If you share your own version, it must be open source under the same license.
+The plugins in `addons/` have their own MIT licenses. Credits for artwork are in `CREDITS.md`.

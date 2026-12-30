@@ -17,7 +17,8 @@ signs and original characters.
 - Signs, brands and characters are original. No real companies, logos, or existing anime or game
   characters. Japanese text must be real, correct Japanese.
 - Keep flashing to about 3 pulses a second or fewer (photosensitive safety).
-- Never commit songs, passwords or personal files.
+- Never commit songs, passwords or personal files. The repo is public on GitHub: write `~` instead of the home folder's path,
+  and keep the no-reply email that is set for this folder in git.
 
 ## Plan
 
@@ -102,7 +103,7 @@ Done when: the city is interesting to watch for ten minutes.
 Done when: a friend can join from a phone, and a postcard can be saved and shared.
 
 ### 7. Release
-- Choose the code license with the owner, and add a `LICENSE` file.
+- License: done. The owner chose GPL 3 (December 2026), see `LICENSE`.
 - Check every asset against `CREDITS.md`.
 - Build and test Mac, Windows and Linux versions.
 - Write a simple README with pictures.
@@ -115,7 +116,6 @@ Done when: a stranger can download it, run it and play a song without help.
 
 - Terrain3D is installed but no longer used, because the endless city has no hills. Remove it?
 - Characters are sculpted by our own script. Swap them for VRoid Studio models later?
-- Which open source license should the code use?
 
 ## Working on this project
 
