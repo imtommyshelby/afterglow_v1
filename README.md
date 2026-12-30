@@ -4,6 +4,14 @@ A music visualizer made in Godot: a cyberpunk Japanese city at night that reacts
 Walk its wet streets, ride a flying car, meet the people your songs bring, and watch the dragon breathe fire when the beat drops.
 Version 1 is in progress.
 
+![The dragon breathes fire over the city as the beat drops](docs/drop.jpg)
+
+| The balcony | The crossing |
+| --- | --- |
+| ![The balcony view, with searchlights in a big part of the song](docs/balcony.jpg) | ![Walking at the crossing in the rain](docs/crossing.jpg) |
+
+![Residents dance while the street train arrives](docs/train.jpg)
+
 ## Run it
 
 1. Install Godot 4.8 from godotengine.org.
