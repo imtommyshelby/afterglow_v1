@@ -40,8 +40,20 @@ vec3 neon_light(vec3 at, vec3 normal, vec3 to_eye, vec3 surface, float shine) {
 	float focus = clamp(length(way), 0.0, 1.0);
 	way = normalize(way + vec3(0.0001));
 	float facing_it = mix(0.45, max(dot(normal, way), 0.0), focus);
-	float glint = pow(max(dot(reflect(-to_eye, normal), way), 0.0), 14.0) * focus * shine;
-	return color * (surface * facing_it + glint * 0.04);
+	// Smooth surfaces give a small bright glint, rough ones a wide soft one
+	float sharp = exp2(1.0 + clamp(shine, 0.0, 1.0) * 6.0);
+	float glint = pow(max(dot(reflect(-to_eye, normal), way), 0.0), sharp) * focus * shine * (sharp + 6.0) / 20.0;
+	return color * (surface * facing_it + glint * 0.05);
+}
+
+// What a polished surface sees some metres away in this direction: the colors of the neon there
+vec3 neon_mirror(vec3 at, vec3 way, float metres) {
+	vec3 p = (at + way * metres - map_corner) / map_size;
+	if (any(lessThan(p, vec3(0.0))) || any(greaterThan(p, vec3(1.0)))) {
+		return vec3(0.0);
+	}
+	vec3 c = map_slice(p.xy, floor(p.z * 63.0 + 0.5), 0.0).rgb;
+	return c / (1.0 + max(c.r, max(c.g, c.b)) * 0.35);
 }
 
 // Dirt that runs down the walls

@@ -10,6 +10,7 @@ Outside assets must be CC0 or CC BY.
 | `art/facades/*_color, *_normal, *_orm` | Building walls | Modelled and rendered in Blender by our script `tools/blender/facades.py` |
 | `art/facades/lights_*.png` | Rooms behind the windows | Painted by our script `tools/lights.py` |
 | `city/models/parts.glb` | Roofs, pipes, air conditioners, bridges, cars, round tower, awnings, poles, lamps, raised road, street train, stop, ruins, drone | Modelled in Blender by our script `tools/blender/parts.py` |
+| `art/surfaces/*` | Close-up asphalt, concrete and worn metal | Painted by our script `tools/surfaces.py` |
 | `art/signs/*` | 112 neon signs with invented names | Painted by our script `tools/signs.py` |
 | `art/screens/*` | Eight original adult characters on the giant screens | Painted by our script `tools/portraits.py` |
 | `art/shops.png` | Shopfronts | Modelled and rendered in Blender by our script `tools/blender/shops.py` |

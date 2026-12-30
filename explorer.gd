@@ -43,7 +43,7 @@ func _ready():
 	body.rotation.y = PI
 	for i in 4:
 		var empty = MeshInstance3D.new()
-		empty.mesh = world.model("car")
+		empty.mesh = world.model("car_near")
 		empty.material_override = world.part_look()
 		world.add_child(empty)
 		parked.append(empty)
@@ -207,6 +207,16 @@ func drive(delta):
 	var lean = clampf(car.basis.x.signed_angle_to(aim, Vector3.UP), -0.6, 0.6)
 	var side = aim.cross(Vector3.UP).normalized().rotated(aim, lean * 0.9)
 	car.basis = car.basis.slerp(Basis(aim, side.cross(aim), side), 1.0 - exp(-delta * 3.0)).orthonormalized()
+
+# Where you and the parked cars touch the ground: [place, size, turn]
+func shadows():
+	var list = []
+	if not car:
+		list.append([position, Vector2(1.15, 1.0), 0.0])
+	for c in parked:
+		if c.position.y < 0.8:
+			list.append([Vector3(c.position.x, 0.05, c.position.z), Vector2(6.2, 3.3), c.rotation.y])
+	return list
 
 # Where the camera should be, and what it should look at
 func view():

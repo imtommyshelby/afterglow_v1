@@ -2,6 +2,7 @@ extends Node3D
 
 var memory = preload("res://memory.gd").new()
 var party = preload("res://party.gd").new()
+var graphics = preload("res://graphics.gd").new()
 var city = preload("res://city/city.gd").new()
 var cam
 var you
@@ -13,6 +14,9 @@ var hint
 var tip          # what the E key does here, and what people say
 var box
 var panel
+var more         # the graphics settings, folded away
+var doing        # what the graphics are doing now
+var ticks = {}
 var song
 var known = false
 var queue = []
@@ -23,8 +27,6 @@ var auto = true
 var source = 0
 const Layout = preload("res://city/layout.gd")
 var look = Layout.target()
-var quality = 0
-var resized = Vector2i.ZERO
 var t = 0.0
 var fast = 0.0
 var slow = 0.0
@@ -43,6 +45,7 @@ func _ready():
 	cam.position = Layout.EYE
 	cam.fov = Layout.FOV
 	cam.far = 6000.0
+	cam.set_cull_mask_value(20, false)   # shadow casters, see city/part.gd
 	add_child(cam)
 	player = AudioStreamPlayer.new()
 	player.finished.connect(next_song)
@@ -66,13 +69,27 @@ func _ready():
 	you.people = city.people
 	add_child(you)
 	you.residents = city.residents
+	city.own_shadows = you.shadows
 	city.residents.news.connect(you.say)
 	build_ui()
-	set_quality(0)
-	resized = get_window().size
+	graphics.env = env
+	graphics.city = city
+	graphics.ui = ui
+	add_child(graphics)
+	graphics_menu()
 	get_window().files_dropped.connect(_on_drop)
 
 func build_ui():
+	var lens = CanvasLayer.new()
+	lens.layer = 0
+	add_child(lens)
+	var film = ColorRect.new()
+	film.set_anchors_preset(Control.PRESET_FULL_RECT)
+	film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	film.material = ShaderMaterial.new()
+	film.material.shader = load("res://shaders/lens.gdshader")
+	lens.add_child(film)
+	graphics.film = film
 	add_child(ui)
 	panel = PanelContainer.new()
 	panel.position = Vector2(16, 16)
@@ -82,7 +99,10 @@ func build_ui():
 	option(["Song files", "Mic or loopback input"], set_source)
 	var devices = AudioServer.get_input_device_list()
 	option(devices, func(i): AudioServer.input_device = devices[i])
-	option(["Balanced", "Eco (saves power)", "Cinematic"], set_quality)
+	button("Graphics settings", func(): more.visible = not more.visible)
+	more = VBoxContainer.new()
+	more.hide()
+	box.add_child(more)
 	var names = ["Bass", "Mids", "Highs"]
 	for i in 3:
 		var l = Label.new()
@@ -95,11 +115,7 @@ func build_ui():
 		s.custom_minimum_size.x = 220
 		s.value_changed.connect(func(v): gains[i] = v)
 		box.add_child(s)
-	var c = CheckButton.new()
-	c.text = "Auto sensitivity"
-	c.button_pressed = true
-	c.toggled.connect(func(on): auto = on)
-	box.add_child(c)
+	tick("Auto sensitivity", func(on): auto = on, box).set_pressed_no_signal(true)
 	button("Save monthly postcard", postcard)
 	button("Start party mode", func(): hint.text = party.start())
 	hint = Label.new()
@@ -120,12 +136,31 @@ func build_ui():
 	tip.add_theme_font_override("font", letters)
 	ui.add_child(tip)
 
-func option(items, action):
+# Every choice is saved at once and used again next time
+func graphics_menu():
+	var kinds = ["Quality: automatic"] + graphics.QUALITY
+	option(kinds, func(i): graphics.choose("quality", i - 1), more).select(graphics.chosen.quality + 1)
+	option(graphics.SIZES.map(func(x): return x[0]), func(i): graphics.choose("size", i), more).select(graphics.chosen.size)
+	option(graphics.LIMITS.map(func(x): return x[0]), func(i): graphics.choose("limit", i), more).select(graphics.chosen.limit)
+	for s in graphics.SWITCHES:
+		ticks[s[0]] = tick(s[1], func(on): graphics.switch(s[0], on), more)
+	tick("Lag protection", func(on): graphics.choose("protect", on), more).set_pressed_no_signal(graphics.chosen.protect)
+	doing = Label.new()
+	more.add_child(doing)
+
+func tick(text, action, parent):
+	var c = CheckButton.new()
+	c.text = text
+	c.toggled.connect(action)
+	parent.add_child(c)
+	return c
+
+func option(items, action, parent = box):
 	var o = OptionButton.new()
 	for item in items:
 		o.add_item(item)
 	o.item_selected.connect(action)
-	box.add_child(o)
+	parent.add_child(o)
 	return o
 
 func button(text, action):
@@ -145,25 +180,6 @@ func set_source(i):
 		mic.play()
 	else:
 		mic.stop()
-
-func set_quality(i):
-	quality = i
-	# Picture height, 3D detail height, frame limit, floor mirror height.
-	# A 5K screen has far too many pixels to fill 60 times a second, so we draw smaller and scale up.
-	var q = [[1440.0, 1080.0, 60, 360.0], [1080.0, 720.0, 30, 0.0], [2160.0, 1440.0, 0, 720.0]][i]
-	var window = get_window()
-	var real = max(1.0, window.size.y)
-	var tall = min(real, q[0])
-	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
-	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
-	window.content_scale_size = Vector2i(roundi(tall * 16.0 / 9.0), int(tall))
-	ui.scale = Vector2.ONE * max(1.0, tall / 900.0)
-	window.scaling_3d_scale = clampf(q[1] / tall, 0.25, 1.0)
-	window.scaling_3d_mode = Viewport.SCALING_3D_MODE_METALFX_SPATIAL if OS.get_name() == "macOS" else Viewport.SCALING_3D_MODE_FSR
-	city.reflections(min(q[3], tall * 0.5) / real if q[3] > 0.0 else 0.0)
-	Engine.max_fps = q[2]
-	env.ssao_enabled = i == 2
-	env.volumetric_fog_enabled = i != 1
 
 func _on_drop(files):
 	if files[0].get_extension().to_lower() in ["png", "jpg", "jpeg", "webp"]:
@@ -248,9 +264,6 @@ func level(a, low, high):
 	return clampf((linear_to_db(m) + 60.0) / 55.0, 0.0, 1.0)
 
 func _process(delta):
-	if get_window().size != resized:
-		resized = get_window().size
-		set_quality(quality)
 	t += delta
 	var a = analysers[source]
 	var v = [level(a, 20, 160), level(a, 300, 2000), level(a, 4000, 10000)]
@@ -311,6 +324,10 @@ func _process(delta):
 	var offer: Variant = you.offer() if you.free else null
 	tip.text = (you.note + "\n" if you.note_time > 0.0 else "") + (("E: " if offer[1] else "") + offer[0] if offer else "")
 	hint.visible = panel.visible
+	if more.is_visible_in_tree():
+		doing.text = graphics.words()
+		for key in ticks:
+			ticks[key].set_pressed_no_signal(graphics.is_on(key))
 	city.react(t, delta, v[0], v[2], kick, fire > 0.0, you.position if you.free else Layout.EYE, cam.position, -cam.global_basis.z)
 
 func _exit_tree():

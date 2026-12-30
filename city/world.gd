@@ -24,20 +24,24 @@ var map = preload("res://city/light_map.gd").new()
 var ground
 var box_mesh = BoxMesh.new()
 var quad = QuadMesh.new()
+var flat = PlaneMesh.new()
+var shade_look
 var glass
 var last_bake = Vector3(1e9, 0, 0)
 var high_view = false
 var settled = false
 
 func build():
+	flat.size = Vector2(1, 1)
+	shade_look = shade("shade")
 	for c in JSON.parse_string(FileAccess.get_file_as_string("res://art/signs/signs.json")):
 		plan.colors.append(Color(c[0], c[1], c[2]))
-	walls = shade("facade", {"noise_map": noise(), "lights_map": stack(["lights_office", "lights_homes"])})
+	walls = shade("facade", {"noise_map": noise(), "concrete_map": surface("concrete"), "lights_map": stack(["lights_office", "lights_homes"])})
 	for m in ["color", "normal", "orm"]:
 		walls.set_shader_parameter(m + "_map", stack(["office_" + m, "homes_" + m, "works_" + m, "louvre_" + m]))
 	sign_look = shade("sign", {"signs": load("res://art/signs/signs.png")})
 	shop_look = shade("shop", {"shops": load("res://art/shops.png"), "noise_map": noise()})
-	street_look = shade("street", {"noise_map": noise(), "offset": Plan.OFF})
+	street_look = shade("street", {"noise_map": noise(), "offset": Plan.OFF, "asphalt_map": surface("asphalt"), "concrete_map": surface("concrete")})
 	var images = []
 	for i in FACES.size():
 		var image = load("res://art/screens/%s.png" % FACES[i]).get_image()
@@ -147,16 +151,24 @@ func make_street(b, d):
 		node.add_child(many(quad, shop_look, d.shop))
 	if not d.sign.is_empty():
 		node.add_child(many(box_mesh, sign_look, d.sign))
+	if not d.shade.is_empty():
+		var dark = many(flat, shade_look, d.shade)
+		dark.layers = 1 << 18
+		node.add_child(dark)
 	for piece in d.parts:
 		var small = many(model(piece), part_look(), d.parts[piece], 0.6)
 		if piece != "highway":
 			small.layers = 1 if piece in ["awning", "lamppost", "pole"] else 1 << 18
+			if piece in ["pole", "bollards"]:
+				small.layers |= SHADOWS
+				small.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		node.add_child(small)
 	var q = Plan.rect(b)
 	var slab = MeshInstance3D.new()
 	slab.mesh = BoxMesh.new()
 	slab.mesh.size = Vector3(q.size.x, 0.3, q.size.y)
 	slab.material_override = street_look
+	slab.set_instance_shader_parameter("built", 0.0 if d.shop.is_empty() else 1.0)
 	slab.position = Vector3(q.get_center().x, -0.03, q.get_center().y)
 	node.add_child(slab)
 	var body = StaticBody3D.new()
@@ -170,6 +182,7 @@ func make_street(b, d):
 	node.add_child(body)
 	node.set_meta("lamps", d.lamps)
 	node.set_meta("shops", d.shops)
+	node.set_meta("posts", d.posts)
 	if streets.has(b):
 		streets[b].queue_free()
 	streets[b] = node
@@ -294,6 +307,18 @@ func relight(p):
 					lamps.append([0.0, [Vector3(Plan.line(k.x, 0) + 40.0, 30.0, Plan.line(k.y, 1) + 40.0), tint, 130.0, 120.0]])
 	lamps.sort_custom(func(a, b): return a[0] < b[0])
 	map.bake(lamps.slice(0, 200).map(func(a): return a[1]), middle - Vector3(span.x / 2.0, 0, span.z / 2.0), span)
+
+# Street lamps close to a place, nearest first
+func posts_near(p):
+	var list = []
+	var here = Plan.block_at(p)
+	for x in range(-1, 2):
+		for z in range(-1, 2):
+			var node = streets.get(here + Vector2i(x, z))
+			if node:
+				list.append_array(node.get_meta("posts"))
+	list.sort_custom(func(a, b): return a.distance_squared_to(p) < b.distance_squared_to(p))
+	return list
 
 func shop_near(p):
 	var node = streets.get(Plan.block_at(p))

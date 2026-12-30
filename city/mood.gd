@@ -17,7 +17,7 @@ static func night():
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.32, 0.55, 0.68)
-	env.ambient_light_energy = 0.16
+	env.ambient_light_energy = 0.07
 	# Far towers dissolve into teal haze, and mist gathers towards the street
 	env.fog_enabled = true
 	env.fog_light_color = HAZE
@@ -25,7 +25,7 @@ static func night():
 	env.fog_density = 0.94
 	env.fog_depth_begin = 55.0
 	env.fog_depth_end = 1150.0
-	env.fog_depth_curve = 0.66
+	env.fog_depth_curve = 0.78
 	env.fog_height = 45.0
 	env.fog_height_density = 0.010
 	env.fog_sky_affect = 0.0
@@ -50,6 +50,6 @@ static func night():
 	env.tonemap_white = 6.0
 	env.tonemap_exposure = 1.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.0
-	env.adjustment_contrast = 1.06
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.16
 	return env

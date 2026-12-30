@@ -1,5 +1,5 @@
 # Models the building parts used all over the city and saves them as one file, city/models/parts.glb.
-# Vertex color = surface color, vertex alpha below 1 = glows.
+# Vertex color = surface color. Vertex alpha: 1 = plain, 0.7 = polished paint or glass, 0 = glows.
 # Run: Blender --background --factory-startup --python tools/blender/parts.py -- city/models/parts.glb
 import bpy, bmesh, sys, math, random
 from mathutils import Matrix, Vector
@@ -155,6 +155,33 @@ for s in (-1,1):
     p.box((0,s*.9,.12),(2.6,.07,.05),CYAN,True)
 p.done()
 
+# The car you see up close: a smooth body bent from cross sections, glass on top, lamps, side pods. Alpha .7 = polished paint
+def loft(p, rows, col, alpha=1.0, seg=26):   # rows: x, middle height, half width, half height, squareness
+    rings = []
+    for x, z, w, h, k in rows:
+        ring = []
+        for i in range(seg):
+            a = math.tau * i / seg; c, q = math.cos(a), math.sin(a); ring.append(p.bm.verts.new((x, math.copysign(abs(c) ** k, c) * w, z + math.copysign(abs(q) ** k, q) * h)))
+        rings.append(ring)
+    fs = [p.bm.faces.new((rings[r][i], rings[r+1][i], rings[r+1][(i+1) % seg], rings[r][(i+1) % seg])) for r in range(len(rows)-1) for i in range(seg)] + [p.bm.faces.new(rings[0]), p.bm.faces.new(rings[-1][::-1])]
+    p.paint(fs, col, False, 0); [setattr(f, "smooth", True) for f in fs[:-2]]
+    for f in fs:
+        for l in f.loops: l[p.col] = (*col, alpha)
+p = Part("car_near"); PAINT, GLASS = (.055,.062,.085), (.006,.008,.011)
+loft(p, [(-2.36,.60,.62,.10,.55),(-2.30,.60,.86,.20,.5),(-2.05,.58,.96,.27,.5),(-1.4,.56,1.0,.29,.5),(-.6,.53,.98,.27,.5),(.3,.52,.98,.26,.5),(1.2,.50,.97,.24,.5),(1.85,.46,.92,.19,.55),(2.25,.42,.78,.12,.6),(2.42,.40,.55,.06,.7)], PAINT, .7)
+loft(p, [(-1.95,.80,.50,.03,.7),(-1.55,.86,.68,.17,.65),(-.9,.90,.74,.31,.6),(-.2,.92,.75,.35,.6),(.5,.88,.72,.28,.6),(1.1,.78,.64,.14,.65),(1.5,.70,.50,.03,.7)], GLASS, .7)
+loft(p, [(-1.0,1.235,.42,.02,.6),(-.2,1.275,.46,.02,.6),(.25,1.24,.42,.02,.6)], PAINT, .7, 14)
+for s in (-1,1):
+    loft(p, [(-2.2,.42,.02,.02,1),(-2.0,.42,.17,.20,.7),(-1.3,.40,.21,.25,.6),(-.7,.40,.17,.20,.7),(-.55,.40,.02,.02,1)] , DARK, 1, 14); vs = p.bm.verts[:]; [setattr(v.co, "y", v.co.y + s*.98) for v in vs[-14*5:]]
+    loft(p, [(.75,.38,.02,.02,1),(.95,.38,.15,.18,.7),(1.45,.37,.18,.21,.6),(1.9,.36,.13,.16,.7),(2.0,.36,.02,.02,1)] , DARK, 1, 14); vs = p.bm.verts[:]; [setattr(v.co, "y", v.co.y + s*.94) for v in vs[-14*5:]]
+    p.box((2.30,s*.56,.475),(.10,.34,.035),(.8,.92,1),True,rot=Matrix.Rotation(-s*.28,3,"Z")); p.box((2.26,s*.60,.40),(.06,.22,.02),(.25,.32,.4),True,rot=Matrix.Rotation(-s*.28,3,"Z"))
+    p.box((-2.345,s*.50,.655),(.03,.66,.03),(1,.03,.02),True); p.box((0,s*.93,.245),(2.5,.03,.02),(.05,.30,.40),True)
+    p.box((.62,s*.86,.86),(.16,.16,.08),PAINT,bevel=.03); p.box((-.25,s*.992,.60),(.22,.012,.02),STEEL)
+    for q in (-.62,.52): p.box((q,s*.975,.56),(.012,.03,.36),(.004,.004,.005))
+p.box((2.36,0,.36),(.10,.7,.10),(.006,.006,.008)); p.box((-2.36,0,.45),(.06,.9,.10),(.006,.006,.008)); p.box((-2.375,0,.56),(.02,.36,.11),(.05,.05,.045),True)
+for k in range(5): p.box((-2.37,-.36+k*.18,.42),(.05,.02,.10),STEEL)
+p.done()
+
 # The round stacked tower: 9 overhanging decks on a core, then a tall glass body
 p = Part("round_top"); SEG = 56
 def ring(z0, z1, r0, r1, col): p.tube((0,0,z0),(0,0,z1),r0,col,seg=SEG,r2=r1)
@@ -245,7 +272,7 @@ for k in range(12): tuft(random.uniform(-5.5,5.5), random.choice((-5.7,5.7,rando
 p.done()
 p = Part("rubble")
 for k in range(46):
-    r = random.random()**.7; a = random.uniform(0,math.pi); s = random.uniform(.18,.75)*(1.25-r); p.box((math.cos(a)*r*2.6,-abs(math.sin(a))*r*1.5,max(.05,(.75-r*.8)*random.uniform(.2,1))),(s*random.uniform(.8,1.9),s,s*random.uniform(.3,.9)),(GREY[0]*random.uniform(.7,1.5),)*3,rot=Matrix.Rotation(random.uniform(-.7,.7),3,"X") @ Matrix.Rotation(random.uniform(0,3),3,"Z"))
+    r = random.random()**.7; a = random.uniform(0,math.pi); s = random.uniform(.18,.75)*(1.25-r); p.box((math.cos(a)*r*2.6,-abs(math.sin(a))*r*1.5,max(.05,(.75-r*.8)*random.uniform(.2,1))),(s*random.uniform(.8,1.9),s,s*random.uniform(.3,.9)),(GREY[0]*random.uniform(.22,.6),)*3,rot=Matrix.Rotation(random.uniform(-.7,.7),3,"X") @ Matrix.Rotation(random.uniform(0,3),3,"Z"))
 for k in range(5): tuft(random.uniform(-2.3,2.3),random.uniform(-1.3,0),random.uniform(0,.3),random.uniform(.25,.55))
 for k in range(4): p.tube((random.uniform(-2,2),random.uniform(-1,0),.1),(random.uniform(-2,2),random.uniform(-1.2,0),random.uniform(.8,1.5)),.025,RUST,seg=4)
 p.done()

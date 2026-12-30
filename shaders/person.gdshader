@@ -53,9 +53,12 @@ void fragment() {
 	float power = dot(near, vec3(0.3, 0.5, 0.2));
 	vec3 tint = near / max(max(near.r, max(near.g, near.b)), 0.05);
 	vec3 key = normalize(way * 1.2 + vec3(0.25, 0.75, 0.15) + to_eye * 0.55);
-	float lit = smoothstep(0.02, 0.10, dot(n, key) - (hair ? 0.12 : 0.16));
+	float lit = smoothstep(-0.10, 0.26, dot(n, key) - (hair ? 0.12 : 0.16));
 	vec3 shade = base * vec3(0.36, 0.34, 0.56);
-	float bright = 0.42 + 0.50 * clamp(power * 0.9, 0.0, 1.0);
+	float bright = 0.26 + 0.66 * clamp(power * 0.9, 0.0, 1.0);
+	bright *= mix(0.72, 1.0, smoothstep(0.0, 0.9, at.y - MODEL_MATRIX[3].y)); // less light near the ground
+	// Folds and round shapes: a little sky from above, a little darkness from below
+	base *= 0.84 + 0.22 * n.y;
 	vec3 color = mix(shade, base, lit) * bright * mix(vec3(1.0), tint * 1.25, 0.32);
 	if (hair) {
 		// The bright band around anime hair

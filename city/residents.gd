@@ -328,7 +328,7 @@ func plate_near(p):
 
 # ---- Every frame
 
-func react(t, delta, you):
+func react(t, delta, you, ground):
 	var town = you.distance_to(Vector3(12, 0, -15)) < 130.0
 	for r in list.duplicate():
 		r.seen = move_toward(r.seen, 0.0 if r.leaving else 1.0, delta * r.pace)
@@ -359,6 +359,7 @@ func react(t, delta, you):
 		r.node.rotation.y = lerp_angle(r.node.rotation.y, face, 1.0 - exp(-delta * 5.0))
 		var dance = clampf(people.energy * 1.6 - 0.25, 0.0, 1.0) * (1.0 - r.fade) if r.path.is_empty() else 0.0
 		people.presence(r.row, r.seen, r.fade)
+		ground.spot(r.node.position, Vector2(1.15, 1.0), 0.0, 0.85 * r.seen * (1.0 - r.fade * 0.6))
 		people.pose(r.body, r.row, r.step, r.go, dance)
 		people.detail(r.body, near < 7.5 or r.guest)
 		if r.gifts >= 1:

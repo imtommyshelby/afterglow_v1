@@ -24,7 +24,8 @@ signs and original characters.
 Status: setup and cleanup are done. In Look, the owner asked (December 2026) for an open world that matches
 `references/` (subfolders: scenes and buildings, characters, dragon). A first version of all of it is built: endless city,
 signs, dragon, eight characters, walking and flying. The owner approved it. Then the resident features were added: unique
-residents, arrivals, presents, fading and ruins. They wait for the owner's OK. Ask before starting phase 4.
+residents, arrivals, presents, fading and ruins. Then the owner asked for more realistic graphics and for graphics settings:
+built, waiting for the owner's OK. Ask before starting phase 4.
 
 ### 1. Setup
 - Write this plan.
@@ -138,7 +139,8 @@ Done when: a stranger can download it, run it and play a song without help.
 - Characters and dragon are rebuilt with `tools/people.py` or `tools/dragon.py` (makes .npz files; `cast` writes `cast.json`), then
   `tools/blender/pack.py` (makes the .glb; use `--light` for people). `tools/portraits.py` holds the cast's looks.
 - Speed: the screen caps at 60, so a frame rate of 60 hides the real cost. To measure it, raise
-  `scaling_3d_scale` until it drops below 60. Balanced draws 1440 lines with 1080 lines of 3D.
+  `scaling_3d_scale` until it drops below 60. Balanced draws 1440 lines with 936 lines of 3D.
+  Switch lag protection off first (`graphics.chosen.protect = false`), or it changes the sharpness while you measure.
 - Building pieces are made by scripts, so they can be changed and made again:
   `tools/blender/facades.py` (wall textures), `tools/blender/parts.py` (roofs, pipes, bridges, cars),
   `tools/lights.py` (lit rooms). `tools/` is hidden from Godot.
@@ -147,7 +149,18 @@ Done when: a stranger can download it, run it and play a song without help.
   Because of that, neon lamps cannot move or change with the music. Use `lamp()` for the few that must.
 - Godot ignores a fog volume's glow when its density is zero, and rounds faint glow down in coarse steps.
   `shaders/mist.gdshader` works around both.
-- Measured in Balanced at 5K: balcony 12.8 ms, dragon fire 14.1, crossing 15.2, street with 20 residents 15.4, Eco about 10. The limit is 16.7.
+- `graphics.gd` holds the graphics settings: the numbers of Eco, Balanced, High and Ultra are in `LEVELS`. Auto guesses a level from
+  the graphics chip and memory. Lag protection (`judge`) lowers the 3D sharpness, and in Auto the level, when frames come too late.
+  Choices are saved in `user://settings.json`.
+- Surfaces up close: `tools/surfaces.py` paints asphalt, concrete and metal (red and green = lean, blue = roughness, alpha = light or dark).
+  Windows near you show real rooms, worked out in `inside()` in `shaders/facade.gdshader`. This costs almost nothing.
+- `city/shade.gd` draws the soft dark spots under people, cars and poles. `city/lamps.gd` gives the street lamps nearest to you real light
+  and shadows. Only things on layer 20 (`SHADOWS`) cast shadows, and the main camera must not draw that layer.
+- Vertex alpha in `parts.glb`: 1 = plain, about 0.7 = polished paint or glass, 0 = glows.
+- To take a test picture, use the game's own camera. If a script moves the camera, the wet floor shows the wrong reflection.
+- Measured in Balanced on the full screen: balcony 11.9 ms, dragon fire 12.7, crossing 15.1, street with 20 residents 15.7, Eco about 9.
+  The limit is 16.7. High takes 23 to 32 ms and Ultra 54 to 74 on the M3: they are for stronger computers.
+  Expensive things: the first real lamp 1.5 ms, ink outlines on far people 2 ms (removed), corner shadows (SSAO) 2.8 ms.
   Far people use a light mesh and are not in the mirror; drawing them in full cost 8 ms.
 - `city/city.gd` starts every part and passes on your position and the music: `world`, `traffic`, `balcony` (deck, lift,
   mirror), `dragon`, `people`, `tram`, `residents`, `weather`.

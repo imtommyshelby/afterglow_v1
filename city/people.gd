@@ -20,6 +20,7 @@ const YOU = 64           # wardrobe rows: 0 to 63 passers-by, 64 to 71 you, 72 t
 const TALL = [1.66, 1.70, 1.80, 1.83, 1.68, 1.84, 1.69, 1.78]
 var parts = []           # parts[head or body][which character][near or far] = mesh
 var part_looks = [[], []]
+var plain_looks = [[], []]   # the same without the outline
 var looks = []
 var walkers = []
 var drawn = [[], []]     # the crowd's copies, in the same order as parts
@@ -41,14 +42,19 @@ func build():
 			var m = shade("person", {"faces": load("res://art/people/faces.png"), "wardrobe": wardrobe})
 			for key in ["hair", "coat", "coat2", "dark", "trim", "skin"]:
 				m.set_shader_parameter("was_" + key, Vector3(made[i][key][0], made[i][key][1], made[i][key][2]))
+			var plain = m.duplicate()   # far people have no ink outline: nobody can see it, and it costs 2 ms
 			m.next_pass = shade("person_line", {"wardrobe": wardrobe})
 			part_looks[p].append(m)
+			plain_looks[p].append(plain)
 			looks.append(m)
+			looks.append(plain)
 			drawn[p].append([])
 			for far in 2:
-				var group = many(parts[p][i][far], CROWD, m)
+				var group = many(parts[p][i][far], CROWD, plain if far else m)
 				group.custom_aabb = AABB(Vector3(-1e5, -100, -1e5), Vector3(2e5, 900, 2e5))
 				group.layers = 1 << 18  # not drawn in the wet floor mirror
+				if far == 0:
+					casts(group)
 				add_child(group)
 				drawn[p][i].append(group.multimesh)
 	scene.free()
@@ -91,6 +97,10 @@ func many(mesh, count, material):
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
 
+func casts(node):
+	node.layers |= SHADOWS
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
 # One person on their own, for you and for the residents
 func single(row, head, body):
 	var node = Node3D.new()
@@ -99,6 +109,7 @@ func single(row, head, body):
 		var one = many(parts[p][i][0], 1, part_looks[p][i])
 		one.multimesh.set_instance_transform(0, Transform3D(Basis().scaled(Vector3.ONE * (TALL[body] / TALL[head] if p == 0 else 1.0)), Vector3.ZERO))
 		one.custom_aabb = AABB(Vector3(-1.5, -0.5, -1.5), Vector3(3, 3, 3))
+		casts(one)
 		node.add_child(one)
 	node.set_meta("who", [head, body])
 	pose(node, row, 0.0, 0.0, 0.0)
@@ -113,8 +124,10 @@ func detail(node, near):
 	if node.get_meta("near", true) != near:
 		node.set_meta("near", near)
 		for p in 2:
-			node.get_child(p).multimesh.mesh = parts[p][node.get_meta("who")[p]][0 if near else 1]
-			node.get_child(p).layers = 1 if near else 1 << 18
+			var i = node.get_meta("who")[p]
+			node.get_child(p).multimesh.mesh = parts[p][i][0 if near else 1]
+			node.get_child(p).material_override = (part_looks if near else plain_looks)[p][i]
+			node.get_child(p).layers = 1 | SHADOWS if near else 1 << 18
 
 # Where you are after walking "along" metres around a block's pavement: [place, direction]
 func pavement(b, along, inset):
@@ -126,7 +139,7 @@ func pavement(b, along, inset):
 		s -= side[2]
 	return [q.position, Vector2(1, 0)]
 
-func react(t, delta, bass, kick, you):
+func react(t, delta, bass, kick, you, ground):
 	energy = lerpf(energy, bass, 1.0 - exp(-delta * 1.5))
 	groove += delta * (0.9 + energy * 1.3)
 	for l in looks:
@@ -157,6 +170,8 @@ func react(t, delta, bass, kick, you):
 		w.turn = lerp_angle(w.turn, atan2(face.x, face.y), 1.0 - exp(-delta * 6.0))
 		var far = 0 if near < 11.0 and you.y < 60.0 else 1
 		var how = Color(w.step, clampf(go * 0.27, 0.0, 1.0), clampf(energy * 1.6 - 0.35, 0.0, 1.0) if w.speed == 0.0 else 0.0, i + 0.3)
+		if near < 45.0 and you.y < 60.0:
+			ground.spot(Vector3(spot[0].x, 0.12, spot[0].y), Vector2(1.15, 1.0), 0.0, 0.85)
 		for p in 2:
 			var kind = [w.head, w.body][p]
 			var size = w.size * (TALL[w.body] / TALL[w.head] if p == 0 else 1.0)

@@ -26,6 +26,10 @@ func with_mipmaps(image):
 	image.generate_mipmaps()
 	return image
 
+# A close-up surface painted by tools/surfaces.py
+func surface(kind):
+	return load("res://art/surfaces/%s.png" % kind)
+
 # A piece modelled in Blender (tools/blender/parts.py)
 func model(piece):
 	if models.is_empty():
@@ -37,8 +41,10 @@ func model(piece):
 
 func part_look():
 	if not metal:
-		metal = shade("part", {"noise_map": noise()})
+		metal = shade("part", {"noise_map": noise(), "metal_map": surface("metal")})
 	return metal
+
+const SHADOWS = 1 << 19   # layer of the things that cast shadows. No camera draws this layer by itself
 
 # Many copies of one mesh, drawn together
 func copies(mesh, material, transforms, custom = []):

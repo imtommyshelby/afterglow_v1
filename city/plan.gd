@@ -281,7 +281,7 @@ func decorate(b, h, out):
 
 # Everything you only notice up close: shops, small signs, awnings, pipes, poles, and what is solid
 func street(b, worn_list = {}):
-	var out = {"shop": PackedFloat32Array(), "sign": PackedFloat32Array(), "lamps": [], "solid": [], "shops": [], "parts": {}}
+	var out = {"shop": PackedFloat32Array(), "sign": PackedFloat32Array(), "lamps": [], "solid": [], "shops": [], "posts": [], "shade": PackedFloat32Array(), "parts": {}}
 	var mood = district(b)
 	var put = func(piece, turn, at, size = Vector3.ONE):
 		if not out.parts.has(piece):
@@ -369,6 +369,8 @@ func street(b, worn_list = {}):
 			put.call("pole" if (i + b.x) % 2 else "lamppost", e[3], Vector3(p.x, 0.12, p.y))
 			if (i + b.x) % 2 == 0:
 				out.lamps.append([Vector3(p.x, 6.2, p.y), Color(0.65, 0.9, 1.0), 3.0, 17.0])
+				out.posts.append(Vector3(p.x, 6.62, p.y) + Basis(Vector3.UP, e[3]) * Vector3(0, 0, 1.4))
+			push(out.shade, 0.0, Vector3(1.5, 1, 1.5), Vector3(p.x, 0.135, p.y), Color(1, 1, 1), Color(0.85, 0, 0))
 			if r.randf() < 0.35:
 				var v = p + e[1] * 4.0 + inward * 0.2
 				put.call("bollards", e[3], Vector3(v.x, 0.12, v.y))

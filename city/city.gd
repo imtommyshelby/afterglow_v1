@@ -10,16 +10,20 @@ var dragon = preload("res://city/dragon.gd").new()
 var people = preload("res://city/people.gd").new()
 var tram = preload("res://city/tram.gd").new()
 var residents = preload("res://city/residents.gd").new()
+var ground = preload("res://city/shade.gd").new()
+var lamps = preload("res://city/lamps.gd").new()
 var weather = preload("res://city/weather.gd").new()
 var soft = 0.0
+var own_shadows = func(): return []   # explorer.gd: you and the parked cars
 var songs = {}           # what memory.gd remembers, and which day it is
 var today = 0
 
 func _ready():
+	lamps.world = world
 	residents.people = people
 	residents.tram = tram
 	residents.balcony = balcony
-	for part in [world, traffic, balcony, dragon, people, tram, residents, weather]:
+	for part in [world, traffic, balcony, dragon, people, tram, residents, ground, lamps, weather]:
 		add_child(part)
 		part.build()
 	world.map.looks.append_array(people.looks)
@@ -60,13 +64,18 @@ func react(t, delta, bass, high, kick, burning, you, eye, ahead):
 	soft = lerpf(soft, high, 0.03)
 	world.follow(you)
 	world.react(bass, soft, kick)
-	traffic.react(t, you)
+	ground.begin()
+	traffic.react(t, you, eye, ground)
+	lamps.react(delta, you)
 	balcony.follow(eye)
 	balcony.react(bass, kick)
 	weather.follow(eye)
-	people.react(t, delta, bass, kick, you)
+	people.react(t, delta, bass, kick, you, ground)
 	tram.react(delta)
-	residents.react(t, delta, you)
+	residents.react(t, delta, you, ground)
+	for spot in own_shadows.call():
+		ground.spot(spot[0], spot[1], spot[2], 0.9)
+	ground.end()
 	dragon.react(t, kick, burning, you, eye, ahead)
 	if burning and kick == 1.0:
 		burst()

@@ -9,7 +9,7 @@ void vertex() {
 	state = wears(INSTANCE_CUSTOM.w, 7);
 	VERTEX = move(VERTEX, UV2, INSTANCE_CUSTOM, TIME);
 	float far = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
-	VERTEX += NORMAL * clamp(far * 0.0009, 0.0011, 0.010) * (COLOR.a < 0.5 || (UV.x >= 0.0 && UV.x <= 1.0 && NORMAL.z > 0.45) ? 0.0 : 1.0);
+	VERTEX += NORMAL * clamp(far * 0.0005, 0.0006, 0.006) * (COLOR.a < 0.5 || (UV.x >= 0.0 && UV.x <= 1.0 && NORMAL.z > 0.45) ? 0.0 : 1.0);
 	high = (mat3(MODEL_MATRIX) * VERTEX).y;
 }
 void fragment() {

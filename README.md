@@ -28,6 +28,21 @@ You start on the balcony. Click the picture, or press W, to take control.
 
 In a flying car: W and S to go, mouse to steer, Space up, Shift down.
 
+## Graphics settings
+
+Open "Graphics settings" in the panel. The normal setting is automatic: Afterglow looks at your computer and picks a quality that fits.
+
+| Quality | Made for | Picture |
+| --- | --- | --- |
+| Eco | Older or small laptops, saving power | up to 1080p, 30 frames a second |
+| Balanced | Most computers, such as an Apple M3 | up to 1440p, 60 frames a second |
+| High | Strong graphics cards | up to 1800p, more shadows |
+| Ultra | The strongest graphics cards | up to 4K, every effect |
+
+- You can also choose the resolution (720p to 4K), the frame limit, and switch single effects off.
+- Lag protection makes the 3D picture a little softer for a moment when your computer cannot keep up.
+- The panel tells you when a quality is too heavy. Your choices are remembered.
+
 ## Good to know
 
 - Drop several songs to queue them. Afterglow learns where a song's drop is on first play and expects it next time.
