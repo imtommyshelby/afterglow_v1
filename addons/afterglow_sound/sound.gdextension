@@ -1,0 +1,11 @@
+[configuration]
+
+entry_symbol = "afterglow_sound_init"
+compatibility_minimum = "4.4"
+reloadable = false
+
+[libraries]
+
+macos = "mac/libafterglow_sound.dylib"
+windows.x86_64 = "windows/afterglow_sound.dll"
+linux.x86_64 = "linux/libafterglow_sound.so"

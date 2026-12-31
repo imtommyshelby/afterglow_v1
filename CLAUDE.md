@@ -26,8 +26,9 @@ Status: setup and cleanup are done. In Look, the owner asked (December 2026) for
 `references/` (subfolders: scenes and buildings, characters, dragon). A first version of all of it is built: endless city,
 signs, dragon, eight characters, walking and flying. The owner approved it. Then the resident features were added: unique
 residents, arrivals, presents, fading and ruins. Then the owner asked for more realistic graphics and for graphics settings:
-built. Then for bolder characters, running and better movement: built and approved. Phase 4 (Music) is built, tested only with songs made
-by a script, and waits for the owner to try real songs. Ask before starting phase 5.
+built. Then for bolder characters, running and better movement: built and approved. Phase 4 was then made bigger by the owner (31 December 2026): music
+and controls, see below. It is built and tested on the Mac. Windows, Linux and the downloads are written but have never been
+built: that needs a push to GitHub, and the owner's OK. Ask before starting phase 5.
 
 ### 1. Setup
 - Write this plan.
@@ -79,19 +80,31 @@ with `references/`, fix the differences, show the owner, wait.
 
 Done when: a still picture looks good without any music, and it runs smoothly.
 
-### 4. Music
-- Make bass, mids and highs each move something clear, such as signs, windows, rain or steam.
-- Improve beat and drop detection, and test it with several styles of music.
-- Keep song memory: a song's drop is learned once and expected next time.
-- Make quiet parts feel calm and drops feel big, inside the flashing limit.
+### 4. Music and controls
+- The city follows the music: bass, mids and highs each move something clear, calm parts feel calm and drops feel big, song memory.
+- Audio by our own native extension, no virtual cables: WASAPI (Windows), Core Audio taps (macOS), PipeWire and PulseAudio (Linux).
+  Several inputs at once: the computer, one app, microphone, line-in, files. Recovers by itself when headphones or speakers change.
+- No streaming sign-ins: any player works through the computer's sound. Title, cover, position and play/pause/skip from SMTC, MPRIS and
+  mediaremote-adapter, with AppleScript as the fallback for Spotify and Music. If that is missing, the city still moves.
+- "My music": folder or drag and drop (MP3, FLAC, M4A, OGG, WAV). The queue is a train timetable: reorder, shuffle, repeat, saved playlists.
+- Karaoke: microphone, instrumental and .lrc lyrics, headphones reminder. The voice is a glowing spirit fox that follows the pitch, long
+  notes make cherry blossoms bloom, the crowd cheers at the end. Microphone off by default, sound never leaves the computer.
+- Control panel: small frosted glass bar, tinted by the cover, fades when idle. Big labelled icons, plain words, keyboard friendly.
+  First start in 3 steps, live meter, "Fix sound" button.
 
-Done when: someone can tell the song's energy with the sound off.
+Done when: someone can tell the song's energy with the sound off, and a beginner can use it without help.
 
 ### 5. Living world
-- Original characters with idle and walking animation.
-- Crowds, traffic, trains, shopkeepers, animals, changing weather.
-- Small events that make the city feel different each time.
-- Songs you play often leave a mark on the city.
+The owner's wishes (31 December 2026):
+- Each song is a resident with a home, each artist grows a district.
+- Residents have routines: ramen stall, rooftop, train station.
+- The dragon hatches small and matures with total listening hours.
+- Neglected places dim, then vines and cherry trees reclaim them. Playing the song again starts a homecoming festival.
+- Anniversaries bring a resident back with "you first played this on...".
+- Day, night and seasons follow the real clock.
+- Age by listening hours, not by days away (today fading still counts days: change it). Pin places to protect them. Export or reset the
+  world. Store everything locally.
+- A "time travel" test button that shows months of growth at once.
 
 Done when: the city is interesting to watch for ten minutes.
 
@@ -105,7 +118,8 @@ Done when: a friend can join from a phone, and a postcard can be saved and share
 ### 7. Release
 - License: done. The owner chose GPL 3 (December 2026), see `LICENSE`.
 - Check every asset against `CREDITS.md`.
-- Build and test Mac, Windows and Linux versions.
+- One download each for Windows, macOS and Linux (AppImage), built by GitHub Actions (`.github/workflows/build.yml`). No terminal and no
+  extra installs for users. The Mac and Windows files are not signed: that costs money (Apple: a yearly fee), so ask the owner.
 - Write a simple README with pictures.
 - Before publishing, check that git history holds no private information. Commits include the
   author's name and email address.
@@ -170,7 +184,7 @@ Done when: a stranger can download it, run it and play a song without help.
 - `city/city.gd` starts every part and passes on your position and the music: `world`, `traffic`, `balcony` (deck, lift,
   mirror), `dragon`, `people`, `tram`, `residents`, `weather`.
 - `city/part.gd` holds the tools they all share (colors, materials, shapes, lights, text).
-- Not tested yet: a real microphone, and party mode from a real phone.
+- Not tested yet: a real microphone, changing real headphones, party mode from a real phone, Windows and Linux.
 - `memory.gd` remembers songs. `party.gd` is party mode.
 - `ear.gd` listens to the music and is the only place that does: `bass`, `mids`, `highs`, `kick` (pulse on a beat), `beat`, `energy` (0 calm, 1 big),
   `awake` (0 = no music), `clock` (counts beats), `drop`. It keeps pulses .35 s apart for the flashing limit. Do not add faster ones.
@@ -182,3 +196,21 @@ Done when: a stranger can download it, run it and play a song without help.
 - A song's entry also keeps `heard` (how many seconds of it are known; drops after that are still learned) and `loudest`.
 - Do not change `env.fog_light_energy` every frame: Godot then redraws the sky's reflection, 1.6 ms. `main.gd` changes it in small steps.
 - Measure speed with a song playing, uncapped with `--disable-vsync`: balcony 12.3 ms, fire 12.7, crossing 15.1 and 16.4 while a drop's wave passes.
+- **Sound from outside:** `native/` is a small C++ extension without other libraries. `core.cpp` is shared (loudness, pitch, reopening lost inputs),
+  `mac.mm`, `windows.cpp` and `linux.cpp` do the listening. It has one class, `NativeSound`, with `ask(what, value)` and `bytes(what, value)`.
+  Build it with `native/build_mac.sh`. Only the Mac files are in git (`addons/afterglow_sound/mac`), GitHub builds the others.
+- `music/sound.gd` uses it (which inputs are on, titles of other players, "Fix sound"). `music/player.gd` plays own files, `music/tags.gd` reads their
+  titles and covers. `music/now.gd` says which song is on, wherever it comes from: everything else asks there. `music/karaoke.gd` has the rules of
+  karaoke, `city/stage.gd` its stage.
+- `ui/hud.gd` is the bar with its menus (`ui/*_page.gd`), `ui/look.gd` has the colors and glass, `ui/board.gd` the timetable.
+- Godot says a paused song is not `playing`. Use `player.active()` to ask if a song is on.
+- macOS gives the permission to listen to one exact program. For tests with real sound, `tools/mac_app.sh` makes `build/Afterglow.app`:
+  open that one, and do not make it again without need, or macOS asks the owner again.
+- **Tests:** `tools/tests/check.sh` loads every script (1 second). `python3 tools/tests/songs.py <folder>/music` makes test songs, and
+  `AFTERGLOW_TMP=<folder>` tells the tests where they are. `tools/tests/run.sh <test>`
+  runs one in a copy of the project with its own save folder, so the owner's city stays untouched: `player`, `voice`, `keys menus`, `keys players`,
+  `residents`, `friends`, `flash balcony|street|sing`, `speed <situations>`, `longer`, `menus` and `sing` (pictures), `live` (needs `APP=1`).
+  Use `FLAGS="--windowed --resolution 640x360"`: without a window the game runs at 5 frames a second, which spoils timing.
+  Mute with `AudioServer.set_bus_volume_db`, never with the player's volume, or the city does not hear the song.
+  Never pause, skip or record the owner's own music in a test.
+- Measured with music (Balanced, full screen): balcony 13.1 ms, karaoke 14.0, crossing 15.1, the glass bar adds 0.9 to 1.4 while it is shown.

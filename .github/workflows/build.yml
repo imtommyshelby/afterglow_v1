@@ -1,0 +1,187 @@
+# Builds Afterglow for Windows, Linux and macOS, and tests each one.
+# It runs when something is pushed to main, or by hand (Actions, Build, Run workflow). The results are at the bottom of the run's page.
+# Pushing a tag such as v1.0 also puts the three downloads on the Releases page.
+name: Build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*"]
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  GODOT: 4.8-stable
+  GODOT_FOLDER: 4.8.stable
+
+jobs:
+  sound-windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and test the sound extension
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          call native\build_windows.bat
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part-windows
+          path: addons/afterglow_sound/windows
+          retention-days: 1
+
+  windows-and-linux:
+    needs: sound-windows
+    runs-on: ubuntu-22.04      # an older system on purpose: what is built here also runs on newer ones
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: part-windows
+          path: addons/afterglow_sound/windows
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq g++ pkg-config libpulse-dev libdbus-1-dev pulseaudio pulseaudio-utils dbus python3-dbus python3-gi ffmpeg \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav libfuse2
+      - name: Build the sound extension
+        run: sh native/test.sh && sh native/build_linux.sh
+      - &godot
+        name: Get Godot
+        run: |
+          B=https://github.com/godotengine/godot/releases/download/$GODOT
+          if [ "$RUNNER_OS" = macOS ]; then Z=Godot_v${GODOT}_macos.arm64.zip; T="$HOME/Library/Application Support/Godot/export_templates"; else Z=Godot_v${GODOT}_linux.x86_64.zip; T="$HOME/.local/share/godot/export_templates"; fi
+          mkdir -p "$RUNNER_TEMP/godot" "$T" && cd "$RUNNER_TEMP/godot"
+          for f in $Z Godot_v${GODOT}_export_templates.tpz SHA512-SUMS.txt; do curl -fsSL --retry 3 -O $B/$f; done
+          grep -E " (\./)?($Z|Godot_v${GODOT}_export_templates.tpz)$" SHA512-SUMS.txt | shasum -a 512 -c -
+          unzip -q $Z && unzip -q Godot_v${GODOT}_export_templates.tpz && mv templates "$T/$GODOT_FOLDER"
+          if [ "$RUNNER_OS" = macOS ]; then G="$PWD/Godot.app/Contents/MacOS/Godot"; else G="$PWD/Godot_v${GODOT}_linux.x86_64"; chmod +x "$G"; fi
+          echo "GODOT_APP=$G" >> "$GITHUB_ENV"
+      - name: Import the pictures and models
+        run: |
+          # The terrain plugin is not used by the game, so it stays out of the downloads
+          rm -r addons/terrain_3d && sed -i 's#, "res://addons/terrain_3d/plugin.cfg"##' project.godot
+          "$GODOT_APP" --headless --path . --import 2>&1 | tail -5
+          grep -q afterglow_sound .godot/extension_list.cfg
+      - name: Does it hear this computer, and read song titles?
+        run: |
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=440:duration=60" -ac 2 tone.wav
+          ffmpeg -loglevel error -t 3 -i tone.wav tone.flac && ffmpeg -loglevel error -t 3 -i tone.wav tone.m4a
+          cat > hear.sh <<'S'
+          pulseaudio -D --exit-idle-time=-1 && sleep 1
+          pactl load-module module-null-sink sink_name=pretend_speakers && pactl set-default-sink pretend_speakers
+          paplay tone.wav &
+          python3 tools/tests/fake_player.py &
+          sleep 2
+          timeout 60 "$GODOT_APP" --headless --path . -s tools/tests/native.gd -- hears title "$PWD/tone.flac" "$PWD/tone.m4a" "$PWD/tone.wav"
+          S
+          dbus-run-session -- bash hear.sh
+          rm -f tone.* hear.sh
+      - name: Make the Windows and Linux apps
+        run: |
+          mkdir -p out/windows out/linux
+          "$GODOT_APP" --headless --path . --export-release Windows out/windows/Afterglow.exe 2>&1 | tail -20
+          "$GODOT_APP" --headless --path . --export-release Linux out/linux/afterglow 2>&1 | tail -20
+          ls -la out/windows out/linux
+          test -f out/windows/afterglow_sound.dll && test -f out/linux/libafterglow_sound.so
+      - name: Start the Linux app once
+        run: |
+          timeout 170 out/linux/afterglow --headless --quit-after 40 2>&1 | tee start.txt | tail -20
+          ! grep -E "SCRIPT ERROR|Failed to load|Parse Error" start.txt
+      - name: Make the AppImage
+        run: |
+          A=Afterglow.AppDir; mkdir -p $A/usr/bin $A/usr/share/licenses/afterglow && cp out/linux/* $A/usr/bin/ && cp LICENSE CREDITS.md $A/usr/share/licenses/afterglow/
+          cp art/icon.png $A/afterglow.png
+          printf '[Desktop Entry]\nType=Application\nName=Afterglow\nComment=A city at night that moves with your music\nExec=afterglow\nIcon=afterglow\nCategories=AudioVideo;Audio;\nTerminal=false\n' > $A/afterglow.desktop
+          printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/usr/bin/afterglow" "$@"\n' > $A/AppRun && chmod +x $A/AppRun
+          curl -fsSL --retry 3 -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage && chmod +x appimagetool
+          mkdir -p done && ARCH=x86_64 ./appimagetool --appimage-extract-and-run $A done/Afterglow-Linux.AppImage
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Afterglow-Linux
+          path: done/Afterglow-Linux.AppImage
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part-windows-app
+          path: out/windows
+          retention-days: 1
+
+  windows:
+    needs: windows-and-linux
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: part-windows-app
+          path: app
+      - name: Start the Windows app once
+        shell: bash
+        run: |
+          timeout 170 app/Afterglow.exe --headless --quit-after 40 --log-file "$PWD/start.txt" || true
+          tail -20 start.txt
+          grep -q "Godot Engine" start.txt
+          ! grep -E "SCRIPT ERROR|Failed to load|Parse Error|Can't open dynamic library" start.txt
+      - name: Make the installer
+        shell: bash
+        run: |
+          cp LICENSE app/LICENSE.txt && cp CREDITS.md app/CREDITS.txt
+          I="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          [ -f "$I" ] || choco install innosetup -y --no-progress
+          MSYS2_ARG_CONV_EXCL='*' "$I" /Q tools\\windows_setup.iss
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Afterglow-Windows
+          path: done/Afterglow-Windows-Setup.exe
+
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and test the sound extension
+        run: sh native/test.sh && sh native/build_mac.sh
+      - *godot
+      - name: Make the Mac app
+        run: |
+          rm -r addons/terrain_3d && sed -i '' 's#, "res://addons/terrain_3d/plugin.cfg"##' project.godot
+          # Older Macs need another kind of picture than new ones, so make both
+          printf '\n[rendering]\n\ntextures/vram_compression/import_s3tc_bptc=true\ntextures/vram_compression/import_etc2_astc=true\n' >> project.godot
+          "$GODOT_APP" --headless --path . --import 2>&1 | tail -5
+          "$GODOT_APP" --headless --path . -s tools/tests/native.gd
+          mkdir -p out done && "$GODOT_APP" --headless --path . --export-release macOS out/Afterglow.zip 2>&1 | tail -20
+          cd out && unzip -q Afterglow.zip && rm Afterglow.zip && ls
+          # The helper that reads song titles is a small program of its own, so it lies in the app as normal files
+          M=Afterglow.app/Contents/Resources/media; mkdir -p $M
+          cp -R ../addons/afterglow_sound/mac/MediaRemoteAdapter.framework ../addons/afterglow_sound/mac/mediaremote-adapter.pl ../addons/afterglow_sound/mac/MediaRemoteAdapter-LICENSE.txt ../LICENSE ../CREDITS.md $M/
+          codesign --force --deep --sign - Afterglow.app && codesign --verify --deep Afterglow.app
+          plutil -p Afterglow.app/Contents/Info.plist | grep UsageDescription
+      - name: Start the Mac app once
+        run: |
+          (out/Afterglow.app/Contents/MacOS/Afterglow --headless --quit-after 40 > start.txt 2>&1 & P=$!; for i in $(seq 150); do kill -0 $P 2>/dev/null || break; sleep 1; done; kill $P 2>/dev/null || true)
+          tail -20 start.txt
+          ! grep -E "SCRIPT ERROR|Failed to load|Parse Error|Can't open dynamic library" start.txt
+      - name: Make the disk image
+        run: |
+          ln -s /Applications out/Applications
+          hdiutil create -quiet -volname Afterglow -srcfolder out -format UDZO done/Afterglow-Mac.dmg
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Afterglow-Mac
+          path: done/Afterglow-Mac.dmg
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows-and-linux, windows, mac]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: Afterglow-*
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Afterglow $GITHUB_REF_NAME" --generate-notes Afterglow-Windows-Setup.exe Afterglow-Mac.dmg Afterglow-Linux.AppImage
+        env:
+          GH_TOKEN: ${{ github.token }}

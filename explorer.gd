@@ -21,6 +21,7 @@ var parked = []
 var note = ""
 var note_time = 0.0
 var residents            # city/residents.gd
+var hud                  # ui/hud.gd. While a menu is used, the keys do not move you
 var world
 var walking = 0.0
 var always_run = false   # the R key
@@ -95,7 +96,7 @@ func _unhandled_input(event):
 			spring = max(1.6, spring * 0.9)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			spring = min(14.0, spring * 1.1)
-	elif event is InputEventKey and event.pressed and not event.echo:
+	elif event is InputEventKey and event.pressed and not event.echo and not (hud and hud.busy()):
 		match event.physical_keycode:
 			KEY_ESCAPE:
 				Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -113,7 +114,7 @@ func _unhandled_input(event):
 				start_walking()
 
 func key(a, b = -1):
-	return Input.is_physical_key_pressed(a) or (b >= 0 and Input.is_physical_key_pressed(b))
+	return not (hud and hud.busy()) and (Input.is_physical_key_pressed(a) or (b >= 0 and Input.is_physical_key_pressed(b)))
 
 func wish():
 	return Vector2(float(key(KEY_D, KEY_RIGHT)) - float(key(KEY_A, KEY_LEFT)), float(key(KEY_S, KEY_DOWN)) - float(key(KEY_W, KEY_UP)))

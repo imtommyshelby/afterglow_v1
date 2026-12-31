@@ -21,6 +21,8 @@ var env
 var city
 var film
 var ui
+var on_battery = false
+var sound                 # knows if a laptop runs on its battery
 var chosen = {"quality": -1, "size": 0, "limit": 0, "protect": true, "switches": {}}   # quality -1 = Auto
 var level = 1                     # the level in use
 var learned = {}                  # what Auto found out about this computer
@@ -108,7 +110,18 @@ func is_on(key):
 
 func limit():
 	var l = LIMITS[chosen.limit][1]
-	return LEVELS[level].fps if l == 0 else max(l, 0)
+	if l == 0:   # automatic: on battery, half as many pictures use about half the power
+		return mini(LEVELS[level].fps, 30) if on_battery else LEVELS[level].fps
+	return max(l, 0)
+
+# Once a second: save power on battery, and draw almost nothing while nobody can see it
+func save_power():
+	on_battery = sound != null and sound.on_battery()
+	var hidden = get_window().mode == Window.MODE_MINIMIZED
+	var want = 5 if hidden else limit()
+	if Engine.max_fps != want:
+		Engine.max_fps = want
+		calm = 3.0
 
 func fresh():
 	heavy = false
@@ -140,7 +153,7 @@ func apply():
 	window.msaa_3d = q.smooth
 	window.positional_shadow_atlas_size = q.atlas
 	sharpen()
-	Engine.max_fps = limit()
+	save_power()
 	var lines = 0.0
 	if is_on("mirror"):
 		lines = minf(maxf(q.mirror, 300.0), tall * 0.5)
@@ -178,6 +191,7 @@ func _process(delta):
 	work_sum = 0.0
 	began = now
 	calm -= 1.0
+	save_power()
 	# A hidden window is slowed down by the system: that says nothing about this computer
 	if chosen.protect and calm <= 0.0 and average < 500.0 and get_window().has_focus():
 		judge(average, work, limit())

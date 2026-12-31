@@ -5,25 +5,19 @@ var party = preload("res://party.gd").new()
 var graphics = preload("res://graphics.gd").new()
 var ear = preload("res://ear.gd").new()
 var city = preload("res://city/city.gd").new()
+var sound = preload("res://music/sound.gd").new()       # what the computer and microphones play
+var player = preload("res://music/player.gd").new()     # your own song files
+var now = preload("res://music/now.gd").new()           # which of the two is on
+var karaoke = preload("res://music/karaoke.gd").new()
+var hud = preload("res://ui/hud.gd").new()              # the control bar and its menus
 var cam
 var you
 var env
-var player
-var mic
 var ui = CanvasLayer.new()
-var hint
-var tip          # what the E key does here, and what people say
-var box
-var panel
-var more         # the graphics settings, folded away
-var doing        # what the graphics are doing now
-var ticks = {}
+var own_ear      # hears the songs that Afterglow plays itself
 var song
 var known = false
 var learned = 0.0  # seconds of this song that were heard on earlier plays
-var queue = []
-var analysers = []
-var source = 0
 const Layout = preload("res://city/layout.gd")
 var look = Layout.target()
 var t = 0.0
@@ -42,20 +36,16 @@ func _ready():
 	cam.far = 6000.0
 	cam.set_cull_mask_value(20, false)   # shadow casters, see city/part.gd
 	add_child(cam)
-	player = AudioStreamPlayer.new()
-	player.finished.connect(next_song)
+	AudioServer.add_bus_effect(0, AudioEffectSpectrumAnalyzer.new())
+	own_ear = AudioServer.get_bus_effect_instance(0, AudioServer.get_bus_effect_count(0) - 1)
+	add_child(sound)
+	player.native = sound.native
 	add_child(player)
-	AudioServer.add_bus()
-	var m = AudioServer.bus_count - 1
-	AudioServer.set_bus_name(m, "Mic")
-	AudioServer.set_bus_volume_db(m, -80.0)
-	for bus in [0, m]:
-		AudioServer.add_bus_effect(bus, AudioEffectSpectrumAnalyzer.new())
-		analysers.append(AudioServer.get_bus_effect_instance(bus, AudioServer.get_bus_effect_count(bus) - 1))
-	mic = AudioStreamPlayer.new()
-	mic.stream = AudioStreamMicrophone.new()
-	mic.bus = "Mic"
-	add_child(mic)
+	now.player = player
+	now.sound = sound
+	add_child(now)
+	now.began.connect(song_began)
+	now.ended.connect(song_ended)
 	city.songs = memory.songs
 	city.today = memory.today()
 	add_child(city)
@@ -66,15 +56,24 @@ func _ready():
 	you.residents = city.residents
 	city.own_shadows = you.shadows
 	city.residents.news.connect(you.say)
-	build_ui()
+	karaoke.game = self
+	add_child(karaoke)
+	graphics.film = film_grain()
+	add_child(ui)
 	graphics.env = env
 	graphics.city = city
 	graphics.ui = ui
+	graphics.sound = sound
 	add_child(graphics)
-	graphics_menu()
+	hud.game = self
+	ui.add_child(hud)
+	you.hud = hud
+	player.trouble.connect(hud.tell)
 	get_window().files_dropped.connect(_on_drop)
+	if not memory.settings.get("welcomed"):
+		hud.welcome()
 
-func build_ui():
+func film_grain():
 	var lens = CanvasLayer.new()
 	lens.layer = 0
 	add_child(lens)
@@ -84,129 +83,37 @@ func build_ui():
 	film.material = ShaderMaterial.new()
 	film.material.shader = load("res://shaders/lens.gdshader")
 	lens.add_child(film)
-	graphics.film = film
-	add_child(ui)
-	panel = PanelContainer.new()
-	panel.position = Vector2(16, 16)
-	ui.add_child(panel)
-	box = VBoxContainer.new()
-	panel.add_child(box)
-	option(["Song files", "Mic or loopback input"], set_source)
-	var devices = AudioServer.get_input_device_list()
-	option(devices, func(i): AudioServer.input_device = devices[i])
-	button("Graphics settings", func(): more.visible = not more.visible)
-	more = VBoxContainer.new()
-	more.hide()
-	box.add_child(more)
-	var names = ["Bass", "Mids", "Highs"]
-	for i in 3:
-		var l = Label.new()
-		l.text = names[i]
-		box.add_child(l)
-		var s = HSlider.new()
-		s.max_value = 2.0
-		s.step = 0.05
-		s.value = 1.0
-		s.custom_minimum_size.x = 220
-		s.value_changed.connect(func(v): ear.gains[i] = v)
-		box.add_child(s)
-	tick("Auto sensitivity", func(on): ear.auto = on, box).set_pressed_no_signal(true)
-	button("Save monthly postcard", postcard)
-	button("Start party mode", func(): hint.text = party.start())
-	hint = Label.new()
-	hint.text = "Drop songs here, or a picture for the screens. Click to walk, H hides this panel, F is full screen."
-	hint.position = Vector2(320, 24)
-	ui.add_child(hint)
-	tip = Label.new()
-	tip.position = Vector2(500, 760)
-	tip.custom_minimum_size = Vector2(600, 90)
-	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	tip.add_theme_constant_override("outline_size", 8)
-	tip.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	tip.add_theme_font_size_override("font_size", 20)
-	var letters = SystemFont.new()
-	letters.font_weight = 600
-	letters.font_names = PackedStringArray(["Hiragino Sans", "Noto Sans CJK JP", "Yu Gothic"])
-	tip.add_theme_font_override("font", letters)
-	ui.add_child(tip)
+	return film
 
-# Every choice is saved at once and used again next time
-func graphics_menu():
-	var kinds = ["Quality: automatic"] + graphics.QUALITY
-	option(kinds, func(i): graphics.choose("quality", i - 1), more).select(graphics.chosen.quality + 1)
-	option(graphics.SIZES.map(func(x): return x[0]), func(i): graphics.choose("size", i), more).select(graphics.chosen.size)
-	option(graphics.LIMITS.map(func(x): return x[0]), func(i): graphics.choose("limit", i), more).select(graphics.chosen.limit)
-	for s in graphics.SWITCHES:
-		ticks[s[0]] = tick(s[1], func(on): graphics.switch(s[0], on), more)
-	tick("Lag protection", func(on): graphics.choose("protect", on), more).set_pressed_no_signal(graphics.chosen.protect)
-	doing = Label.new()
-	more.add_child(doing)
-
-func tick(text, action, parent):
-	var c = CheckButton.new()
-	c.text = text
-	c.toggled.connect(action)
-	parent.add_child(c)
-	return c
-
-func option(items, action, parent = box):
-	var o = OptionButton.new()
-	for item in items:
-		o.add_item(item)
-	o.item_selected.connect(action)
-	parent.add_child(o)
-	return o
-
-func button(text, action):
-	var b = Button.new()
-	b.text = text
-	b.pressed.connect(action)
-	box.add_child(b)
-
-func set_source(i):
-	source = i
-	ear.restart()
-	if i == 1:
-		player.stop()
-		song = null
-		mic.play()
-	else:
-		mic.stop()
-
+# Songs, whole folders, pictures for the big screens, or lyrics for karaoke
 func _on_drop(files):
-	if files[0].get_extension().to_lower() in ["png", "jpg", "jpeg", "webp"]:
-		for file in files:
+	var songs = []
+	for file in files:
+		var kind = file.get_extension().to_lower()
+		if kind in ["png", "jpg", "jpeg", "webp"]:
 			var image = Image.load_from_file(file)
 			if image:
 				city.poster(image)
-			hint.text = "Added " + file.get_file() if image else "Couldn't use that picture."
-		return
-	queue = Array(files)
-	next_song()
+			hud.tell("%s is on the giant screens now." % file.get_file() if image else "Couldn't use that picture.")
+		elif kind == "lrc":
+			hud.tell(karaoke.load_words(file))
+		else:
+			songs.append(file)
+	if songs:
+		var busy = player.active()
+		player.add(songs)
+		if busy:
+			hud.tell("Added to your timetable. Press T to see it.")
 
-func next_song():
-	if queue.is_empty():
-		memory.save()
-		return
-	var path = queue.pop_front()
-	var stream = null
-	match path.get_extension().to_lower():
-		"mp3":
-			stream = AudioStreamMP3.new()
-			stream.data = FileAccess.get_file_as_bytes(path)
-		"ogg":
-			stream = AudioStreamOggVorbis.load_from_file(path)
-		"wav":
-			stream = AudioStreamWAV.load_from_file(path)
-	if stream == null:
-		hint.text = "That file didn't open. Try an MP3, OGG or WAV."
-		return
-	set_source(0)
-	player.stream = stream
-	player.play()
-	var key = FileAccess.get_md5(path)
-	song = memory.song(key, path.get_file().get_basename())
+func play_pressed():
+	if now.own and player.list.is_empty():
+		hud.show_page("songs")
+	else:
+		now.press("toggle")
+
+# A song starts, from a file or in another program
+func song_began(key, title, artist):
+	song = memory.song(key, title, artist)
 	song.last = memory.today()
 	# What was heard before is known. If you stopped halfway last time, it goes on learning from there
 	learned = song.get("heard", 1e6 if song.drops else 0.0)
@@ -214,10 +121,15 @@ func next_song():
 	ear.restart(song.get("loudest", -80.0))
 	var month = memory.month()
 	song.plays[month] = song.plays.get(month, 0) + 1
-	city.song_started(key, memory.today(), not you.free or you.position.y > 60.0)
+	city.song_started(memory.name_of(song), memory.today(), not you.free or you.position.y > 60.0)
+	city.tram.show_song(title)
 	memory.save()
 	cool = 0.0
-	hint.text = song.title + ("  (remembered)" if known else "  (learning)")
+	hud.tell("%s%s%s" % [title, "  ·  " + artist if artist else "", "   (remembered)" if known else "   (learning its drops)"])
+
+func song_ended():
+	song = null
+	memory.save()
 
 func postcard():
 	var month = memory.month()
@@ -231,25 +143,26 @@ func postcard():
 	var text = "My Afterglow, %s\n%d minutes of music\n" % [month, int(total / 60.0)]
 	for s in rows.slice(0, 5):
 		text += "%s  x%d\n" % [s.title, int(s.plays[month])]
-	panel.hide()
-	hint.text = text
+	hud.posing = true
+	hud.tell(text, 5.0)
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var file = OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join("afterglow-postcard.png")
 	var error = get_viewport().get_texture().get_image().save_png(file)
-	panel.show()
-	hint.text = "Saved to " + file if error == OK else "Couldn't save the postcard."
+	hud.posing = false
+	hud.tell("Saved to " + file if error == OK else "Couldn't save the postcard.")
 
 func _unhandled_input(event):
 	if not (event is InputEventKey and event.pressed):
 		return
 	if event.keycode == KEY_G:
 		breathe()
-	elif event.keycode == KEY_H:
-		panel.visible = not panel.visible
 	elif event.keycode == KEY_F:
-		var full = get_window().mode == Window.MODE_FULLSCREEN
-		get_window().mode = Window.MODE_WINDOWED if full else Window.MODE_FULLSCREEN
+		full_screen()
+
+func full_screen():
+	var full = get_window().mode == Window.MODE_FULLSCREEN
+	get_window().mode = Window.MODE_WINDOWED if full else Window.MODE_FULLSCREEN
 
 # Something big: the dragon breathes fire, and a wave of light runs through the city
 func breathe():
@@ -261,25 +174,30 @@ func breathe():
 
 func _process(delta):
 	t += delta
-	ear.listen(analysers[source], delta)
+	ear.hear(sound.levels(own_ear if player.active() or karaoke.cheering > 0.0 else null), delta)
 	cool -= delta
 	fire = max(fire - delta, 0.0)
 	var soon = false
-	if player.playing and song:
-		var now = player.get_playback_position()
+	var at = now.position if song and now.playing else -1.0
+	if at >= 0.0:
 		var month = memory.month()
 		song.seconds[month] = song.seconds.get(month, 0.0) + delta
 		for d in song.drops:
-			if d > now and d - now < 2.0:
+			if d > at and d - at < 2.0:
 				soon = true
-			if d < learned and now >= d and now - d < 0.5 and fire <= 0.0:
+			if d < learned and at >= d and at - d < 0.5 and fire <= 0.0:
 				breathe()
-		if ear.drop and now > learned:
+		if ear.drop and at > learned:
 			breathe()
-			song.drops.append(now - ear.drop_age)
-		song.heard = max(song.get("heard", learned), now)
+			song.drops.append(at - ear.drop_age)
+		# After a jump forward, the part in between is still unknown
+		var heard = song.get("heard", learned)
+		if at > heard and at - heard < 3.0:
+			song.heard = at
+		elif not song.has("heard"):
+			song.heard = learned
 		song.loudest = max(song.get("loudest", -80.0), ear.top_loud)
-	elif source == 1 and ear.drop:
+	elif ear.drop:
 		breathe()
 	hush = move_toward(hush, 1.0 if soon else 0.0, delta * (0.8 if soon else 6.0))
 	var guest = party.poll()
@@ -311,16 +229,11 @@ func _process(delta):
 		look = look.lerp(aim, 1.0 - exp(-delta * 2.0))
 		cam.fov = lerpf(cam.fov, Layout.FOV, 1.0 - exp(-delta * 3.0))
 	cam.look_at(look)
+	karaoke.react(t, delta)
 	you.note_time = max(you.note_time - delta, 0.0)
 	var offer: Variant = you.offer() if you.free else null
-	tip.text = (you.note + "\n" if you.note_time > 0.0 else "") + (("E: " if offer[1] else "") + offer[0] if offer else "")
-	hint.visible = panel.visible
-	if more.is_visible_in_tree():
-		doing.text = graphics.words()
-		for key in ticks:
-			ticks[key].set_pressed_no_signal(graphics.is_on(key))
+	hud.tip.text = (you.note + "\n" if you.note_time > 0.0 else "") + (("E: " if offer[1] else "") + offer[0] if offer else "")
 	city.react(t, delta, ear, hush, fire > 0.0, you.position if you.free else Layout.EYE, cam.position, -cam.global_basis.z)
 
 func _exit_tree():
-	mic.stop()
 	memory.save()
